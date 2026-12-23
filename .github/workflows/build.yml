@@ -18,6 +18,12 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v4
 
+      # Robolectric downloads Android itself, outside Gradle's cache; Maven sometimes refuses (429).
+      - uses: actions/cache@v4
+        with:
+          path: ~/.m2/repository/org/robolectric
+          key: robolectric-${{ hashFiles('gradle/libs.versions.toml') }}
+
       - name: Run tests
         run: ./gradlew testDebugUnitTest
 
