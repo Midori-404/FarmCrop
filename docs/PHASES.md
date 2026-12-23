@@ -22,6 +22,9 @@ Each phase is finished only when all of these pass:
 3. **Your test**: you go through that phase's checklist on the phone and/or in the
    browser. The next phase starts only after you confirm.
 
+On 2026-12-24 the owner asked to build Phases 2 to 13 in one go. 🟨 there means: built, automated
+tests pass, **your test still open**.
+
 Status: ⬜ not started · 🟨 in progress · ✅ done
 
 ---
@@ -71,7 +74,7 @@ anything), outbox retry and no-duplicate rules.
 
 ---
 
-## Phase 2 – Phone setup and worker list ⬜
+## Phase 2 – Phone setup and worker list 🟨
 
 **Build**
 - First launch: choose **Farm phone** or **Owner phone**, then set the **owner PIN**.
@@ -90,7 +93,7 @@ anything), outbox retry and no-duplicate rules.
 
 ---
 
-## Phase 3 – Saved farm spots and the GPS engine ⬜
+## Phase 3 – Saved farm spots and the GPS engine 🟨
 
 **Build**
 - GPS engine: takes several readings over 5–10 s and keeps the best (waits up to 30 s);
@@ -112,7 +115,7 @@ uncertain), choosing the best reading, signal quality labels.
 
 ---
 
-## Phase 4 – Time in/out with live photo ⬜
+## Phase 4 – Time in/out with live photo 🟨
 
 **Build**
 - Farm home: big face-photo tiles of the workers.
@@ -132,7 +135,7 @@ uncertain), choosing the best reading, signal quality labels.
 
 ---
 
-## Phase 5 – Manual log (caretaker) ⬜
+## Phase 5 – Manual log (caretaker) 🟨
 
 **Build**
 - Caretaker PIN. The caretaker logs a worker in or out with a reason
@@ -147,7 +150,7 @@ uncertain), choosing the best reading, signal quality labels.
 
 ---
 
-## Phase 6 – Daily report ⬜
+## Phase 6 – Daily report 🟨
 
 **Build**
 - Work start time and grace minutes in Settings.
@@ -163,7 +166,7 @@ uncertain), choosing the best reading, signal quality labels.
 
 ---
 
-## Phase 7 – Approvals and alerts ⬜
+## Phase 7 – Approvals and alerts 🟨
 
 **Build**
 - Approvals inbox: manual logs, flagged records (later also work and cash advances).
@@ -178,7 +181,7 @@ uncertain), choosing the best reading, signal quality labels.
 
 ---
 
-## Phase 8 – Tasks and progress ⬜
+## Phase 8 – Tasks and progress 🟨
 
 **Build**
 - Owner creates tasks: title, spot, unit, target, assigned workers.
@@ -195,7 +198,7 @@ uncertain), choosing the best reading, signal quality labels.
 
 ---
 
-## Phase 9 – Random photo check ⬜
+## Phase 9 – Random photo check 🟨
 
 **Build**
 - 1–2 random times a day within work hours; rings like an alarm even with the screen off.
@@ -210,7 +213,7 @@ uncertain), choosing the best reading, signal quality labels.
 
 ---
 
-## Phase 10 – Cash advances and deductions ⬜
+## Phase 10 – Cash advances and deductions 🟨
 
 **Build**
 - Request an advance (worker, date, amount, reason) and send it for approval.
@@ -225,7 +228,7 @@ uncertain), choosing the best reading, signal quality labels.
 
 ---
 
-## Phase 11 – Payroll and payslip PDF ⬜
+## Phase 11 – Payroll and payslip PDF 🟨
 
 **Build**
 - Pay period (weekly / every 15 days / custom).
@@ -242,7 +245,7 @@ uncertain), choosing the best reading, signal quality labels.
 
 ---
 
-## Phase 12 – History and Excel export ⬜
+## Phase 12 – History and Excel export 🟨
 
 **Build**
 - Per-worker history of attendance and pay. Export a date range to `.xlsx`.
@@ -256,7 +259,7 @@ uncertain), choosing the best reading, signal quality labels.
 
 ---
 
-## Phase 13 – Language and updates ⬜
+## Phase 13 – Language and updates 🟨
 
 **Build**
 - English / Filipino switch. "Update available" check against GitHub Releases.

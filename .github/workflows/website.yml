@@ -3,9 +3,9 @@ name: Website
 on:
   push:
     branches: ["**"]
-    paths: ["web/**", "supabase/**", ".github/workflows/website.yml"]
+    paths: ["web/**", "supabase/**", "i18n/**", "app/src/main/java/**", ".github/workflows/website.yml"]
   pull_request:
-    paths: ["web/**", "supabase/**"]
+    paths: ["web/**", "supabase/**", "i18n/**", "app/src/main/java/**"]
   workflow_dispatch:
 
 jobs:

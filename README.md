@@ -3,10 +3,10 @@
 Farm attendance, tasks and payroll: an Android app plus a website.
 No Google services. Built and released by GitHub.
 
-- **Farm mode** (shared phone): time in/out with live photo and GPS, manual logs,
+- **Farm phone** (shared): time in/out with live photo and GPS, manual logs,
   random photo checks, tasks, cash advance requests. Works offline.
-- **Owner mode** (owner's phone): workers, daily report, alerts, approvals, payroll,
-  payslips, history, Excel export, backup.
+- **Owner phone**: workers, daily report, alerts, approvals, payroll, payslips, history,
+  Excel export. Reports, approvals and payroll need internet.
 - **Website** (any PC browser): the **Admin** and **Farm** pages, using the same records.
   Published free on GitHub Pages: `https://midori-404.github.io/FarmCrop/`
 
@@ -90,6 +90,38 @@ There are two logins, **Owner** and **Farm**. To create them:
 
 A role change takes effect the next time that person logs in.
 
+## Setting up a phone
+
+1. Install the app and sign in once.
+   - **Farm login**: the phone becomes a farm phone. It never receives pay rates.
+   - **Owner login**: choose farm phone or owner phone. An owner-login farm phone also has the
+     owner's screens behind the PIN; use the farm login if you don't want pay rates on that phone.
+2. On a farm phone, choose the owner PIN. Forgot it? Wait until everything is uploaded, then clear the
+   app's data in Android's settings and sign in again.
+3. Allow camera, location and notifications.
+4. Photo checks ring only if Android lets the app run: in the phone's settings, set FarmCrop's battery
+   use to **Unrestricted**. Try it with **Owner area → Test alarm in 2 minutes**.
+
+## How pay is counted
+
+The rules are in `payroll_preview` in `supabase/migrations/`, tested in `web/src/test/rules.test.ts`.
+
+- **Per day**: up to 5 hours worked = half a day, more = a full day. A day with no time-out is not paid
+  until the caretaker logs it and the owner approves.
+- **Per piece**: approved task output, only in the worker's own unit (kg, sack, row).
+- **Per month**: the period's share of the calendar month. Absences are **not** taken off.
+- **Overtime** (per day and per month): minutes after the end of work, and only beyond 8 hours worked, at 125%.
+  The hourly rate is the day's rate ÷ 8, or the month's ÷ 26 ÷ 8.
+- Approved advances and deductions are taken off once. What doesn't fit goes to the next payslip.
+- A payroll can't be saved while records of that period wait for approval, or for days already paid.
+  Did a record arrive late? Undo the latest payroll and save it again.
+
+Work hours, half day, overtime and photo checks can be changed in **Settings**.
+
+## Translations
+
+`i18n/fil.json` holds the Filipino texts for both the app and the website. A test fails when one is missing.
+
 ## Website
 
 The code is in `web/` (React + TypeScript, built with Vite).
@@ -115,6 +147,6 @@ You need JDK 17+ and the Android SDK (platform 35). Then run:
 ## Tech
 
 - Android: Kotlin · Jetpack Compose · Room (SQLite) · CameraX · Android's own GPS
-  (LocationManager) · Robolectric tests · GitHub Actions + Releases.
+  (LocationManager) · kotlinx.serialization · WorkManager · Robolectric tests · GitHub Actions + Releases.
 - Website: React · TypeScript · Vite · Vitest · GitHub Pages.
 - Online database: Supabase. Its security rules are tested in the website tests, on PGlite.

@@ -58,6 +58,11 @@ android {
     }
     testOptions {
         unitTests.isIncludeAndroidResources = true
+        unitTests.all {
+            // The screen tests need more than Gradle's 512 MB; GitHub's log is where failures are read.
+            it.maxHeapSize = "2g"
+            it.testLogging.exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
+        }
     }
     // fil.json, shared with the website.
     sourceSets["main"].assets.srcDir("../i18n")
