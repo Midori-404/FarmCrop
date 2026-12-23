@@ -1,18 +1,26 @@
 # FarnCrop – Build Phases
 
-Android app, written in Kotlin. No Google services, no Play Store.
-Built and released by GitHub (Actions + Releases). Location uses the phone's own GPS
-and **saved farm spots** (no satellite map).
+Two apps that share one online database:
+
+- **Android app** (Kotlin, no Google services): Farm phone and Owner phone. Built and
+  released by GitHub Actions and GitHub Releases.
+- **Website** (React + TypeScript, hosted free on GitHub Pages): open **Admin** (owner)
+  and **Farm** (user) pages from any Windows PC browser.
+- **Online database: Supabase** (free tier): records, photos and logins, shared by the
+  phones and the website. The phones also save everything offline and upload when online.
+
+Location uses GPS and **saved farm spots** (no satellite map). On a Windows PC the
+browser's location is only approximate, so time-ins from the website are labeled
+"website – location approximate".
 
 ## How each phase is tested
 
-Each phase is finished only when all three checks pass:
+Each phase is finished only when all of these pass:
 
-1. **Automated tests**: the rules and calculations (unit tests) and the on-phone
-   database (Robolectric tests) run on every push.
-2. **GitHub build**: GitHub Actions builds the APK without errors.
-3. **Phone test**: you install that phase's APK and go through its checklist.
-   The next phase starts only after you confirm.
+1. **Automated tests**: Android (unit + Robolectric) and website (Vitest), run on every push.
+2. **GitHub build**: GitHub Actions builds the APK and the website without errors.
+3. **Your test**: you go through that phase's checklist on the phone and/or in the
+   browser. The next phase starts only after you confirm.
 
 Status: ⬜ not started · 🟨 in progress · ✅ done
 
@@ -26,15 +34,43 @@ Status: ⬜ not started · 🟨 in progress · ✅ done
 - GitHub Actions: pushing a tag such as `v0.1.0` builds a **signed** APK and attaches it to a GitHub Release.
 - Instructions for creating the signing key and saving it in GitHub Secrets.
 
-**Automated tests**: the project builds, and a sample test runs.
+**Website**
+- React + TypeScript site with a start page: **Admin** and **Farm** buttons.
+- GitHub Actions publishes it to GitHub Pages on every push.
 
-**Phone test**
-- [ ] Download the APK from the GitHub Release page.
-- [ ] It installs and opens.
+**Automated tests**: Android settings/PIN tests; website page tests.
+
+**Your test**
+- [ ] Open the website on your Windows PC and click into Admin and Farm.
+- [ ] Download the APK from the GitHub Release page. It installs and opens.
+- [ ] Signing key created and saved in GitHub Secrets (see README).
 
 ---
 
-## Phase 1 – Phone setup and worker list ⬜
+## Phase 1 – Online database and sign-in ⬜
+
+**Build**
+- Supabase project (your free account). Tables and security rules are kept as SQL files
+  in this repo, so they're versioned and repeatable.
+- Two kinds of login:
+  - **Owner**: sees and changes everything.
+  - **Farm**: records attendance, tasks and advance requests; **cannot see pay rates or payroll**.
+- Security rules in the database itself (row-level security), so a public website cannot
+  read anything without logging in.
+- Android: sign in once per phone; an upload outbox that sends records when online
+  ("N waiting to upload") and never creates duplicates.
+- Website: login page; Owner goes to Admin, Farm goes to the Farm page.
+
+**Automated tests**: security rules (farm login can't read pay; logged-out can't read
+anything), outbox retry and no-duplicate rules.
+
+**Your test**
+- [ ] Log in on the website as Owner and as Farm. Each sees only its own pages.
+- [ ] Log in on the phone. Turn off internet, make a change, turn it on: it uploads.
+
+---
+
+## Phase 2 – Phone setup and worker list ⬜
 
 **Build**
 - First launch: choose **Farm phone** or **Owner phone**, then set the **owner PIN**.
@@ -42,16 +78,18 @@ Status: ⬜ not started · 🟨 in progress · ✅ done
 - Worker list: add, edit, archive. Fields: name, job, pay type (daily / per piece / monthly),
   rate, piece unit, face photo.
 
+**Website**: Admin: worker list with add, edit, archive and photo upload (same records as the phone).
+
 **Automated tests**: PIN check (right/wrong PIN), saving and archiving workers in the database.
 
-**Phone test**
+**Your test**
 - [ ] Set up as Farm phone with a PIN.
 - [ ] Add 3 workers with photos. Edit one. Archive one.
 - [ ] Wrong PIN is refused. Close and reopen the app: data is still there.
 
 ---
 
-## Phase 2 – Saved farm spots and the GPS engine ⬜
+## Phase 3 – Saved farm spots and the GPS engine ⬜
 
 **Build**
 - GPS engine: takes several readings over 5–10 s and keeps the best (waits up to 30 s);
@@ -61,17 +99,19 @@ Status: ⬜ not started · 🟨 in progress · ✅ done
   they are outside a spot even after the accuracy is taken into account.
 - Signal quality labels: 🟢 good (±15 m or better), 🟡 fair (±15–40 m), 🔴 weak (worse than ±40 m).
 
+**Website**: Admin: list of saved spots; add or adjust a spot by typing coordinates.
+
 **Automated tests**: distance and direction math, spot matching (inside / outside /
 uncertain), choosing the best reading, signal quality labels.
 
-**Phone test**
+**Your test**
 - [ ] Save "Farmhouse" and 2 other spots.
 - [ ] Standing at a spot shows "At <spot>". Walking 100 m away shows "Not at any farm spot, N m from …".
 - [ ] Under trees, the accuracy number gets bigger and the label changes.
 
 ---
 
-## Phase 3 – Time in/out with live photo ⬜
+## Phase 4 – Time in/out with live photo ⬜
 
 **Build**
 - Farm home: big face-photo tiles of the workers.
@@ -81,54 +121,44 @@ uncertain), choosing the best reading, signal quality labels.
 - Flags: no GPS, weak GPS, fake GPS, not at a farm spot → "needs review".
 - Success screen: "Juan – TIME IN – 7:02 AM ✅".
 
+**Website**: Farm page: time in/out with the PC webcam; browser location is labeled "approximate". Admin: live list of today's time-ins with photos.
+
 **Automated tests**: IN/OUT alternation, flag rules, photo shrinking.
 
-**Phone test**
+**Your test**
 - [ ] Time in and out for 2 workers, with flight mode ON.
 - [ ] A time-in away from the farm spots is flagged.
 
 ---
 
-## Phase 4 – Manual log (caretaker) ⬜
+## Phase 5 – Manual log (caretaker) ⬜
 
 **Build**
 - Caretaker PIN. The caretaker logs a worker in or out with a reason
   (camera broken / no GPS / forgot). Marked **MANUAL** and **needs review**.
 
+**Website**: Farm page: manual log with caretaker PIN.
+
 **Automated tests**: manual records are always marked for review and never count in pay until approved.
 
-**Phone test**
+**Your test**
 - [ ] Make a manual log. It shows the MANUAL label.
 
 ---
 
-## Phase 5 – Daily report (on the farm phone, owner PIN) ⬜
+## Phase 6 – Daily report ⬜
 
 **Build**
 - Work start time and grace minutes in Settings.
 - For each worker: present / late / absent / still clocked in, time in and out, hours,
   spot, flags, and photos.
 
+**Website**: Admin: the same daily report on the big screen, with photo viewer and print.
+
 **Automated tests**: late/absent/present rules, hours worked, edge cases (no time-out, overnight).
 
-**Phone test**
+**Your test**
 - [ ] The report matches what happened that day.
-
----
-
-## Phase 6 – Cloud sync, backup and restore ⬜
-
-**Build**
-- Cloud database and photo storage (Supabase, free tier; needs your free account).
-  *We confirm this choice before starting this phase.*
-- Outbox: records upload automatically when there is internet; shows "N waiting to upload".
-- Owner phone downloads everything. Restore on a new phone by logging in.
-
-**Automated tests**: outbox retry, no duplicates, conflict rules.
-
-**Phone test**
-- [ ] Records made offline on the farm phone appear on the owner phone after reconnecting.
-- [ ] Reinstalling the app and logging in restores the records.
 
 ---
 
@@ -138,9 +168,11 @@ uncertain), choosing the best reading, signal quality labels.
 - Approvals inbox: manual logs, flagged records (later also work and cash advances).
 - Alerts on the owner phone: absent by a set hour, flagged records, items waiting for approval.
 
+**Website**: Admin: approvals inbox and alert list.
+
 **Automated tests**: approve/reject changes what counts; alert rules.
 
-**Phone test**
+**Your test**
 - [ ] Approve one and reject one. The report updates.
 
 ---
@@ -153,9 +185,11 @@ uncertain), choosing the best reading, signal quality labels.
 - Optional "guide me" arrow: "Go 120 m ↗ to Upper Terrace".
 - Unmet target goes to alerts. Work goes to approvals.
 
+**Website**: Admin: create and assign tasks; review before/after photos. Farm page: enter progress.
+
 **Automated tests**: target checks, spot check on before/after photos, direction math.
 
-**Phone test**
+**Your test**
 - [ ] Do a task with before/after photos at the right spot and at a wrong spot.
 
 ---
@@ -166,9 +200,11 @@ uncertain), choosing the best reading, signal quality labels.
 - 1–2 random times a day within work hours; rings like an alarm even with the screen off.
 - Everyone clocked in must take a live photo within a time limit, or it is marked **missed**.
 
+**Website**: Admin: photo-check results (done/missed). The alarm itself is phone-only.
+
 **Automated tests**: random times stay inside work hours and are spaced apart; missed-check rules.
 
-**Phone test**
+**Your test**
 - [ ] Use a "test alarm in 2 minutes" button. It rings with the screen off; a missed check is recorded.
 
 ---
@@ -179,9 +215,11 @@ uncertain), choosing the best reading, signal quality labels.
 - Request an advance (worker, date, amount, reason) and send it for approval.
 - Owner adds other deductions (loan, meals, etc.).
 
+**Website**: Farm page: advance request. Admin: approve advances, add deductions.
+
 **Automated tests**: only approved advances are deducted, and each only once.
 
-**Phone test**
+**Your test**
 - [ ] Request, approve, and see it waiting for the next payroll.
 
 ---
@@ -194,9 +232,11 @@ uncertain), choosing the best reading, signal quality labels.
 - Net = gross − approved advances − deductions. Any amount that doesn't fit is carried over.
 - PDF payslip with signature lines; print or share.
 
+**Website**: Admin: run payroll and print payslips (the big screen is easiest for this).
+
 **Automated tests**: every pay type, overtime, half days, carry-over, rounding to centavos.
 
-**Phone test**
+**Your test**
 - [ ] Payroll for one week matches your manual calculation. The PDF opens and prints.
 
 ---
@@ -206,9 +246,11 @@ uncertain), choosing the best reading, signal quality labels.
 **Build**
 - Per-worker history of attendance and pay. Export a date range to `.xlsx`.
 
+**Website**: Admin: history and Excel download.
+
 **Automated tests**: the exported file has the right rows and totals.
 
-**Phone test**
+**Your test**
 - [ ] The export opens in Excel / Google Sheets / WPS.
 
 ---
@@ -219,5 +261,7 @@ uncertain), choosing the best reading, signal quality labels.
 - English / Filipino switch. "Update available" check against GitHub Releases.
 - Big-button and bright-sunlight review of all screens.
 
-**Phone test**
+**Website**: Website in English / Filipino too.
+
+**Your test**
 - [ ] A worker who has never used the app can time in without help.

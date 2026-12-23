@@ -1,12 +1,14 @@
 # FarnCrop
 
-Farm attendance, tasks and payroll app for Android.
-Written in Kotlin, with no Google services. Built and released by GitHub.
+Farm attendance, tasks and payroll: an Android app plus a website.
+No Google services. Built and released by GitHub.
 
 - **Farm mode** (shared phone): time in/out with live photo and GPS, manual logs,
   random photo checks, tasks, cash advance requests. Works offline.
 - **Owner mode** (owner's phone): workers, daily report, alerts, approvals, payroll,
   payslips, history, Excel export, backup.
+- **Website** (any PC browser): the **Admin** and **Farm** pages, using the same records.
+  Published free on GitHub Pages: `https://midori-404.github.io/FarnCrop/`
 
 The build plan and the test checklist for each phase are in [docs/PHASES.md](docs/PHASES.md).
 
@@ -67,7 +69,21 @@ Each test build then needs the previous one uninstalled first, which deletes its
    password manager. If the key is lost, phones can't install updates and the app must
    be reinstalled from scratch. Never commit the key to the repository.
 
-## Building on your own computer
+## Website
+
+The code is in `web/` (React + TypeScript, built with Vite).
+Every push runs the website tests. Pushes to the default branch also publish it to GitHub Pages.
+
+One-time setup (after the repository is public):
+**Settings → Pages → Build and deployment → Source: GitHub Actions**.
+
+To run it on your own computer (needs Node.js 22):
+
+```bash
+cd web && npm install && npm run dev
+```
+
+## Building the Android app on your own computer
 
 You need JDK 17+ and the Android SDK (platform 35). Then run:
 
@@ -77,5 +93,7 @@ You need JDK 17+ and the Android SDK (platform 35). Then run:
 
 ## Tech
 
-Kotlin · Jetpack Compose · Room (SQLite) · CameraX · Android's own GPS (LocationManager)
-· Robolectric tests · GitHub Actions + Releases.
+- Android: Kotlin · Jetpack Compose · Room (SQLite) · CameraX · Android's own GPS
+  (LocationManager) · Robolectric tests · GitHub Actions + Releases.
+- Website: React · TypeScript · Vite · Vitest · GitHub Pages.
+- Online database (from Phase 1): Supabase.
