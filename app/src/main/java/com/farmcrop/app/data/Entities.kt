@@ -137,3 +137,13 @@ data class Deduction(
     val deductedInPayslipId: String? = null,
     val syncedAt: Long? = null,
 )
+
+/** A record waiting to be sent to the online database. Removed once the database has it. */
+@Entity(tableName = "outbox")
+data class OutboxItem(
+    @PrimaryKey(autoGenerate = true) val seq: Long = 0,
+    val tableName: String,
+    val json: String,
+    /** Why the database refused it, if it did. */
+    val error: String? = null,
+)

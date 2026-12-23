@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom'
+import LogOutButton from './LogOutButton.tsx'
 
 /** Owner sections and the phase in which each one is built (see docs/PHASES.md). */
 export const ADMIN_SECTIONS = [
@@ -27,6 +28,7 @@ export default function AdminPage() {
         </ul>
       </aside>
       <main className="content">
+        <LogOutButton />
         <h1>Admin</h1>
         <p className="muted">Sections open as each phase is finished.</p>
         <div className="card-grid">

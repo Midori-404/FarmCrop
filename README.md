@@ -69,6 +69,27 @@ Each test build then needs the previous one uninstalled first, which deletes its
    password manager. If the key is lost, phones can't install updates and the app must
    be reinstalled from scratch. Never commit the key to the repository.
 
+## Online database (Supabase)
+
+The tables and security rules are the SQL files in `supabase/migrations/`. Run each new file
+once, in order, in the Supabase dashboard under **SQL Editor**.
+
+There are two logins, **Owner** and **Farm**. To create them:
+
+1. In the Supabase dashboard, go to **Authentication → Users → Add user → Create new user**.
+   Add one user for the owner and one for the farm, with **Auto Confirm User** ticked.
+2. In **SQL Editor**, give each one its role (use the emails you chose):
+
+   ```sql
+   update auth.users set raw_app_meta_data = raw_app_meta_data || '{"role":"owner"}' where email = 'OWNER EMAIL';
+   update auth.users set raw_app_meta_data = raw_app_meta_data || '{"role":"farm"}' where email = 'FARM EMAIL';
+   ```
+
+3. In **Authentication → Sign In / Providers**, turn off **Allow new users to sign up**.
+   A login without a role can't see any records, but nobody else needs to make one.
+
+A role change takes effect the next time that person logs in.
+
 ## Website
 
 The code is in `web/` (React + TypeScript, built with Vite).
@@ -96,4 +117,4 @@ You need JDK 17+ and the Android SDK (platform 35). Then run:
 - Android: Kotlin · Jetpack Compose · Room (SQLite) · CameraX · Android's own GPS
   (LocationManager) · Robolectric tests · GitHub Actions + Releases.
 - Website: React · TypeScript · Vite · Vitest · GitHub Pages.
-- Online database (from Phase 1): Supabase.
+- Online database: Supabase. Its security rules are tested in the website tests, on PGlite.

@@ -47,7 +47,7 @@ Status: ⬜ not started · 🟨 in progress · ✅ done
 
 ---
 
-## Phase 1 – Online database and sign-in ⬜
+## Phase 1 – Online database and sign-in 🟨
 
 **Build**
 - Supabase project (your free account). Tables and security rules are kept as SQL files
@@ -66,7 +66,8 @@ anything), outbox retry and no-duplicate rules.
 
 **Your test**
 - [ ] Log in on the website as Owner and as Farm. Each sees only its own pages.
-- [ ] Log in on the phone. Turn off internet, make a change, turn it on: it uploads.
+- [ ] Log in on the phone. Turn off internet, tap **Save a test note** (it shows "1 waiting to
+      upload"), turn internet on: it changes to "Everything is uploaded".
 
 ---
 
@@ -255,13 +256,34 @@ uncertain), choosing the best reading, signal quality labels.
 
 ---
 
-## Phase 13 – Language and polish ⬜
+## Phase 13 – Language and updates ⬜
 
 **Build**
 - English / Filipino switch. "Update available" check against GitHub Releases.
-- Big-button and bright-sunlight review of all screens.
 
 **Website**: Website in English / Filipino too.
 
 **Your test**
 - [ ] A worker who has never used the app can time in without help.
+
+---
+
+## Phase 14 – Design ⬜
+
+Done last, when every screen exists and has real records in it. Until then, screens stay plain.
+
+**Build**
+- Agree on one look first: colors, lettering, icons and layout, shown on a few real screens.
+- Apply it to every Android screen, including the app icon and the start screen.
+- Big-button and bright-sunlight review of all screens.
+- Payslip PDF and printed daily report match the look.
+
+**Website**: The same look on the Home, Admin and Farm pages, on PC and phone sizes.
+
+**Automated tests**: all earlier tests still pass; text and background colors have enough contrast.
+
+**Your test**
+- [ ] Approve the look on the sample screens before it is applied everywhere.
+- [ ] Use the app outdoors in bright sun: every button and label is easy to read.
+- [ ] Go through every website page on your PC. Nothing is cut off or hard to read.
+- [ ] Print a payslip and a daily report. Both look right on paper.

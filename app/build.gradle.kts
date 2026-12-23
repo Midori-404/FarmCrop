@@ -92,6 +92,8 @@ dependencies {
     implementation(libs.androidx.camera.view)
     implementation(libs.androidx.exifinterface)
 
+    implementation(libs.androidx.work.runtime)
+
     implementation(libs.coil.compose)
 
     testImplementation(libs.junit)

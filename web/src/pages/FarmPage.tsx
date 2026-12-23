@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom'
+import LogOutButton from './LogOutButton.tsx'
 
 export const FARM_ACTIONS = [
   { name: 'Time In / Out', icon: '⏱️', phase: 4 },
@@ -12,6 +13,7 @@ export default function FarmPage() {
       <header className="farm-header">
         <Link to="/" className="back">← FarmCrop</Link>
         <h1>Farm</h1>
+        <LogOutButton />
       </header>
       <div className="big-buttons">
         {FARM_ACTIONS.map((a) => (

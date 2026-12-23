@@ -14,6 +14,7 @@ import androidx.room.RoomDatabase
         TaskProgress::class,
         CashAdvance::class,
         Deduction::class,
+        OutboxItem::class,
     ],
     version = 1,
     exportSchema = true,
@@ -21,6 +22,7 @@ import androidx.room.RoomDatabase
 abstract class AppDatabase : RoomDatabase() {
     abstract fun workerDao(): WorkerDao
     abstract fun attendanceDao(): AttendanceDao
+    abstract fun outboxDao(): OutboxDao
 
     companion object {
         fun create(context: Context): AppDatabase =

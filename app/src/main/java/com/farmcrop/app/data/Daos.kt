@@ -1,6 +1,7 @@
 package com.farmcrop.app.data
 
 import androidx.room.Dao
+import androidx.room.Insert
 import androidx.room.Query
 import androidx.room.Upsert
 import kotlinx.coroutines.flow.Flow
@@ -33,4 +34,25 @@ interface AttendanceDao {
 
     @Upsert
     suspend fun upsert(record: AttendanceRecord)
+}
+
+@Dao
+interface OutboxDao {
+    @Insert
+    suspend fun add(item: OutboxItem)
+
+    @Query("SELECT * FROM outbox ORDER BY seq")
+    suspend fun all(): List<OutboxItem>
+
+    @Query("DELETE FROM outbox WHERE seq = :seq")
+    suspend fun delete(seq: Long)
+
+    @Query("UPDATE outbox SET error = :error WHERE seq = :seq")
+    suspend fun setError(seq: Long, error: String)
+
+    @Query("SELECT COUNT(*) FROM outbox")
+    fun observeCount(): Flow<Int>
+
+    @Query("SELECT error FROM outbox WHERE error IS NOT NULL ORDER BY seq LIMIT 1")
+    fun observeError(): Flow<String?>
 }
