@@ -3,6 +3,7 @@ package com.farmcrop.app.ui
 import android.app.DatePickerDialog
 import android.content.Context
 import android.content.Intent
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -18,7 +19,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.DropdownMenu
@@ -209,23 +209,17 @@ fun Photo(app: FarmCropApp, path: String?, name: String, size: Dp = 72.dp) {
     }
 }
 
-/** Asks for a PIN; onRight runs when check accepts it. */
+/** Asks for a PIN; onRight runs when check accepts it. A page, not a pop-up: a text field in a pop-up never settled in the tests. */
 @Composable
-fun PinDialog(title: String, check: (String) -> Boolean, onCancel: () -> Unit, onRight: () -> Unit) {
+fun PinScreen(title: String, check: (String) -> Boolean, onCancel: () -> Unit, onRight: () -> Unit) {
     var pin by remember { mutableStateOf("") }
     var wrong by remember { mutableStateOf(false) }
-    AlertDialog(
-        onDismissRequest = onCancel,
-        title = { Text(title) },
-        text = {
-            Column {
-                Input("PIN", pin, number = true, secret = true) { pin = it; wrong = false }
-                if (wrong) ErrorText(t("Wrong PIN."))
-            }
-        },
-        confirmButton = { TextButton({ if (check(pin)) onRight() else { wrong = true; pin = "" } }) { Text("OK") } },
-        dismissButton = { TextButton(onCancel) { Text(t("Cancel")) } },
-    )
+    BackHandler(onBack = onCancel)
+    Screen(title, onCancel) {
+        Input("PIN", pin, number = true, secret = true) { pin = it; wrong = false }
+        if (wrong) ErrorText(t("Wrong PIN."))
+        BigButton("OK") { if (check(pin)) onRight() else { wrong = true; pin = "" } }
+    }
 }
 
 private val TIME = DateTimeFormatter.ofPattern("h:mm a", Locale.ENGLISH)

@@ -100,6 +100,10 @@ fun FarmHome(app: FarmCropApp, go: (String) -> Unit) {
         }
     }
 
+    if (askPin) {
+        PinScreen(t("Owner PIN"), app.settings::checkPin, { askPin = false }) { askPin = false; go("owner") }
+        return
+    }
     Screen(t("Farm"), scroll = false) {
         LazyVerticalGrid(GridCells.Adaptive(140.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             item(span = { GridItemSpan(maxLineSpan) }) {
@@ -128,7 +132,6 @@ fun FarmHome(app: FarmCropApp, go: (String) -> Unit) {
             }
         }
     }
-    if (askPin) PinDialog(t("Owner PIN"), app.settings::checkPin, { askPin = false }) { askPin = false; go("owner") }
 }
 
 /** Starts reading the GPS as soon as the screen opens. await() gives the best reading, or null after 30 seconds without one. */
@@ -228,13 +231,13 @@ fun ManualScreen(app: FarmCropApp, onBack: () -> Unit) {
     var reason by remember { mutableStateOf(REASONS.first()) }
     var saved by remember { mutableStateOf(false) }
 
+    if (pin != null && !unlocked) {
+        PinScreen(t("Caretaker PIN"), { checkPin(it, pin) }, onBack) { unlocked = true }
+        return
+    }
     Screen(t("Manual log"), onBack) {
         if (pin == null) {
             Text(t("The owner has not set a caretaker PIN yet."))
-            return@Screen
-        }
-        if (!unlocked) {
-            PinDialog(t("Caretaker PIN"), { checkPin(it, pin) }, onBack) { unlocked = true }
             return@Screen
         }
         Text(t("For the caretaker. The owner must approve it before it counts."))

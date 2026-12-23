@@ -11,6 +11,8 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.test.core.app.ApplicationProvider
+import androidx.work.Configuration
+import androidx.work.WorkManager
 import com.farmcrop.app.FarmCropApp
 import com.farmcrop.app.Texts
 import com.farmcrop.app.data.CheckStatus
@@ -58,6 +60,8 @@ class ScreensTest {
     @Before
     fun start() {
         app.http = server
+        // Android starts WorkManager on a real phone. Here nothing may upload by itself, so its tasks never run.
+        if (!WorkManager.isInitialized()) WorkManager.initialize(app, Configuration.Builder().setExecutor { }.setTaskExecutor { }.build())
     }
 
     private fun signIn(role: String) = runBlocking {
@@ -144,6 +148,24 @@ class ScreensTest {
         until { app.store.list<Punch>("attendance").isNotEmpty() }
         val saved = runBlocking { app.store.list<Punch>("attendance").single() }
         assertEquals("MANUAL PENDING_REVIEW IN", "${saved.source} ${saved.status} ${saved.type}")
+    }
+
+    @Test
+    fun ownerAreaOpensOnlyWithThePin() {
+        signIn("farm")
+        app.settings.setPin("2468")
+        val opened = mutableListOf<String>()
+        open { FarmHome(app) { opened += it } }
+        tap("Owner area")
+        see("Owner PIN")
+        write("PIN", "1111")
+        tap("OK")
+        see("Wrong PIN.")
+        assertTrue(opened.isEmpty())
+        write("PIN", "2468")
+        tap("OK")
+        rule.waitForIdle()
+        assertEquals(listOf("owner"), opened)
     }
 
     @Test
