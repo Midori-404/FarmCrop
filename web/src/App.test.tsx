@@ -30,7 +30,12 @@ const auth = vi.hoisted(() => {
     },
   }
 })
-vi.mock('./supabase.ts', () => ({ supabase: { auth } }))
+// Pages find an empty database here; src/test/pages.test.tsx tests them with real data.
+const empty = vi.hoisted(() => {
+  const query: object = new Proxy({}, { get: (_, key) => key === 'then' ? (done: (r: object) => void) => done({ data: [], error: null }) : () => query })
+  return { from: () => query, rpc: () => query }
+})
+vi.mock('./supabase.ts', () => ({ supabase: { auth, ...empty } }))
 
 beforeEach(() => {
   auth.saved = null
@@ -63,9 +68,9 @@ describe('FarmCrop website', () => {
   it('owner opens the admin page with every section', async () => {
     renderAt('/', 'owner')
     await userEvent.click(screen.getByRole('link', { name: /admin/i }))
-    expect(pageTitle()).toBe('Admin')
+    expect(pageTitle()).toBe('Daily report')
     for (const s of ADMIN_SECTIONS) {
-      expect(screen.getAllByText(s.name).length).toBeGreaterThan(0)
+      expect(screen.getByRole('link', { name: s.name })).toBeInTheDocument()
     }
   })
 
@@ -74,7 +79,7 @@ describe('FarmCrop website', () => {
     await userEvent.click(screen.getByRole('link', { name: /farm/i }))
     expect(pageTitle()).toBe('Farm')
     for (const a of FARM_ACTIONS) {
-      expect(screen.getByRole('button', { name: new RegExp(a.name) })).toBeInTheDocument()
+      expect(screen.getByRole('link', { name: new RegExp(a.name) })).toBeInTheDocument()
     }
   })
 
@@ -93,7 +98,7 @@ describe('login', () => {
   it.each(['/admin', '/farm'])('from %s, each login lands on its own page', async (path) => {
     const { unmount } = renderAt(path)
     await logIn('owner@x.ph')
-    expect(pageTitle()).toBe('Admin')
+    expect(pageTitle()).toBe('Daily report')
     unmount()
     renderAt(path)
     await logIn('farm@x.ph')

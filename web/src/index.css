@@ -46,19 +46,46 @@ h1 { margin: 0 0 0.25rem; }
 .primary:disabled { opacity: 0.6; }
 .error { margin: 0; color: #b3261e; }
 .log-out { font: inherit; padding: 0.4rem 0.9rem; border: 1px solid var(--muted); border-radius: 10px; background: var(--card); cursor: pointer; }
-.content .log-out { float: right; }
-.farm-header .log-out { margin-left: auto; }
+.farm-header h1 { margin-right: auto; }
+.tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 1rem; }
+.tile { display: grid; justify-items: center; gap: 0.5rem; }
+.tile .photo { width: 140px; height: 140px; }
+.tile button { font: inherit; font-weight: 700; width: 100%; padding: 0.75rem; border: none; border-radius: 10px; background: var(--green); color: #fff; cursor: pointer; }
+.camera { width: 100%; max-height: 50vh; border-radius: 14px; background: #000; }
 
 /* Admin */
 .layout { display: grid; grid-template-columns: 240px 1fr; min-height: 100vh; }
 .sidebar { background: var(--green-dark); color: #fff; padding: 1.5rem 1rem; }
 .sidebar-brand { text-decoration: none; opacity: 0.85; }
-.sidebar ul { list-style: none; padding: 0; }
-.sidebar li { padding: 0.6rem 0.75rem; border-radius: 8px; }
-.sidebar li.disabled { opacity: 0.55; cursor: not-allowed; }
-.content { padding: 2rem; }
-.card-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 1rem; margin-top: 1.5rem; }
-.card { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 1.25rem; display: flex; justify-content: space-between; align-items: center; }
+.sidebar nav { display: grid; gap: 0.25rem; margin-bottom: 1rem; }
+.sidebar nav a { padding: 0.6rem 0.75rem; border-radius: 8px; text-decoration: none; }
+.sidebar nav a.active { background: var(--green); font-weight: 700; }
+.sidebar .log-out { color: var(--text); margin: 0 0.5rem 0.5rem 0; }
+.content { padding: 2rem; min-width: 0; }
+.panel { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 1.25rem; margin: 1rem 0; }
+.panel h2 { margin: 0 0 0.75rem; }
+form.panel { display: grid; gap: 0.9rem; max-width: 560px; }
+.field { display: grid; gap: 0.3rem; }
+.field span { font-weight: 600; }
+.field input, .field select { font: inherit; padding: 0.55rem; border: 1px solid var(--muted); border-radius: 8px; background: var(--card); }
+fieldset { display: flex; flex-wrap: wrap; gap: 0.4rem 1rem; border: 1px solid var(--border); border-radius: 8px; }
+.row { display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: end; }
+.grow { flex: 1; min-width: 200px; }
+.approval { display: flex; flex-wrap: wrap; gap: 1rem; align-items: center; }
+.approval figure { margin: 0; text-align: center; font-size: 0.8rem; }
+.content button:not(.primary), .farm .panel button:not(.primary, .big-button) { font: inherit; padding: 0.45rem 0.9rem; border: 1px solid var(--muted); border-radius: 8px; background: var(--card); cursor: pointer; }
+.content .primary, .farm .primary { padding: 0.6rem 1.2rem; }
+.table-wrap { overflow-x: auto; margin: 1rem 0; }
+table { border-collapse: collapse; width: 100%; }
+th, td { text-align: left; padding: 0.5rem 0.75rem; border-bottom: 1px solid var(--border); }
+.money { text-align: right; font-variant-numeric: tabular-nums; }
+.photo { width: 72px; height: 72px; border-radius: 10px; object-fit: cover; background: #e8efe8; display: inline-flex; align-items: center; justify-content: center; font-size: 1.5rem; }
+.success { font-size: 1.3rem; font-weight: 700; color: var(--green-dark); }
+.badge.late { background: #fff3d6; color: #6b4700; }
+.badge.absent { background: #fde7e5; color: #8c1d18; }
+.payslip { background: #fff; border: 1px solid var(--border); padding: 1.5rem; margin: 1rem 0; max-width: 640px; }
+.signatures { display: flex; gap: 2rem; margin-top: 3.5rem; }
+.signatures span { flex: 1; border-top: 1px solid var(--text); text-align: center; padding-top: 0.25rem; }
 .badge { font-size: 0.75rem; background: #eef4ee; color: var(--green-dark); padding: 0.2rem 0.6rem; border-radius: 999px; white-space: nowrap; }
 
 /* Farm: big buttons for outdoor/tablet use */
@@ -70,13 +97,18 @@ h1 { margin: 0 0 0.25rem; }
 .big-button {
   display: flex; align-items: center; gap: 1rem; min-height: 96px; padding: 0 1.5rem;
   font-size: 1.6rem; font-weight: 700; border-radius: 18px; border: none;
-  background: var(--green); color: #fff; cursor: pointer;
+  background: var(--green); color: #fff; cursor: pointer; text-decoration: none;
 }
 .big-button span { font-size: 2.25rem; }
-.big-button small { margin-left: auto; font-size: 0.9rem; font-weight: 400; opacity: 0.85; }
 .big-button:disabled { background: #9bb79d; cursor: not-allowed; }
 
 @media (max-width: 700px) {
   .layout { grid-template-columns: 1fr; }
-  .sidebar { display: none; }
+  .sidebar nav { grid-template-columns: 1fr 1fr; }
+}
+@media print {
+  .no-print { display: none !important; }
+  .layout { display: block; }
+  .content { padding: 0; }
+  .payslip { border: none; break-after: page; }
 }

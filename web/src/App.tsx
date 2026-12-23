@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { Navigate, Route, Routes } from 'react-router-dom'
 import type { Session } from '@supabase/supabase-js'
 import { supabase } from './supabase.ts'
+import { t } from './i18n.ts'
 import HomePage from './pages/HomePage.tsx'
 import AdminPage from './pages/AdminPage.tsx'
 import FarmPage from './pages/FarmPage.tsx'
@@ -26,7 +27,7 @@ export default function App() {
     if (mine === 'farm') return <Navigate to="/farm" replace />
     return (
       <main className="login">
-        <p role="alert">This login is not set up as Owner or Farm yet.</p>
+        <p role="alert">{t('This login is not set up as Owner or Farm yet.')}</p>
         <LogOutButton />
       </main>
     )
@@ -35,8 +36,8 @@ export default function App() {
   return (
     <Routes>
       <Route path="/" element={<HomePage />} />
-      <Route path="/admin" element={pageFor('owner', <AdminPage />)} />
-      <Route path="/farm" element={pageFor('farm', <FarmPage />)} />
+      <Route path="/admin/:section?" element={pageFor('owner', <AdminPage />)} />
+      <Route path="/farm/:action?" element={pageFor('farm', <FarmPage />)} />
       <Route path="*" element={<HomePage />} />
     </Routes>
   )
