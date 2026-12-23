@@ -6,7 +6,7 @@ import java.security.SecureRandom
 
 enum class DeviceMode { FARM, OWNER }
 
-/** Small settings stored on this phone only. */
+/** Small settings stored on this phone only. Work hours and pay rules are in the online settings. */
 class AppSettings(context: Context) {
     private val prefs = context.getSharedPreferences("farmcrop_settings", Context.MODE_PRIVATE)
 
@@ -14,40 +14,39 @@ class AppSettings(context: Context) {
         get() = prefs.getString(KEY_MODE, null)?.let { DeviceMode.valueOf(it) }
         set(value) = prefs.edit().putString(KEY_MODE, value?.name).apply()
 
-    /** Work start, in minutes after midnight (default 7:00 AM). */
-    var workStartMinutes: Int
-        get() = prefs.getInt(KEY_START, 7 * 60)
-        set(value) = prefs.edit().putInt(KEY_START, value).apply()
+    var filipino: Boolean
+        get() = prefs.getBoolean(KEY_FILIPINO, false)
+        set(value) = prefs.edit().putBoolean(KEY_FILIPINO, value).apply()
 
-    var graceMinutes: Int
-        get() = prefs.getInt(KEY_GRACE, 15)
-        set(value) = prefs.edit().putInt(KEY_GRACE, value).apply()
+    /** Alerts already shown as a notification on this phone. */
+    var shownAlerts: Set<String>
+        get() = prefs.getStringSet(KEY_ALERTS, emptySet())!!.toSet()
+        set(value) = prefs.edit().putStringSet(KEY_ALERTS, value).apply()
 
-    val hasPin: Boolean get() = prefs.contains(KEY_PIN_HASH)
+    /** Makes this phone's photo-check times unpredictable. */
+    val checkSecret: Long
+        get() {
+            if (!prefs.contains(KEY_SECRET)) prefs.edit().putLong(KEY_SECRET, SecureRandom().nextLong()).commit()
+            return prefs.getLong(KEY_SECRET, 0)
+        }
 
-    fun setPin(pin: String) {
-        val salt = ByteArray(16).also { SecureRandom().nextBytes(it) }.toHex()
-        prefs.edit()
-            .putString(KEY_PIN_SALT, salt)
-            .putString(KEY_PIN_HASH, hash(salt, pin))
-            .apply()
-    }
+    val hasPin: Boolean get() = prefs.contains(KEY_PIN)
 
-    fun checkPin(pin: String): Boolean {
-        val salt = prefs.getString(KEY_PIN_SALT, null) ?: return false
-        return prefs.getString(KEY_PIN_HASH, null) == hash(salt, pin)
-    }
+    fun setPin(pin: String) = prefs.edit().putString(KEY_PIN, hashPin(pin)).apply()
 
-    private fun hash(salt: String, pin: String): String =
-        MessageDigest.getInstance("SHA-256").digest("$salt:$pin".toByteArray()).toHex()
-
-    private fun ByteArray.toHex() = joinToString("") { "%02x".format(it) }
+    fun checkPin(pin: String): Boolean = checkPin(pin, prefs.getString(KEY_PIN, null))
 
     private companion object {
         const val KEY_MODE = "device_mode"
-        const val KEY_START = "work_start_minutes"
-        const val KEY_GRACE = "grace_minutes"
-        const val KEY_PIN_HASH = "pin_hash"
-        const val KEY_PIN_SALT = "pin_salt"
+        const val KEY_FILIPINO = "filipino"
+        const val KEY_ALERTS = "shown_alerts"
+        const val KEY_SECRET = "check_secret"
+        const val KEY_PIN = "pin"
     }
 }
+
+/** "salt:sha256(salt:pin)", the same as on the website. */
+fun hashPin(pin: String, salt: String = newId()): String =
+    salt + ":" + MessageDigest.getInstance("SHA-256").digest("$salt:$pin".toByteArray()).joinToString("") { "%02x".format(it) }
+
+fun checkPin(pin: String, saved: String?): Boolean = saved != null && hashPin(pin, saved.substringBefore(':')) == saved

@@ -4,20 +4,35 @@ import android.content.Context
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.JsonObject
+import org.json.JSONException
 import org.json.JSONObject
+import java.io.File
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
 
-class HttpReply(val code: Int, val body: String)
+class HttpRequest(
+    val method: String,
+    val path: String,
+    val token: String?,
+    val body: ByteArray? = null,
+    val type: String = "application/json",
+    val prefer: String? = null,
+)
 
-/** Sends one POST to the online database. Throws IOException when there is no internet. */
-fun interface Http {
-    fun post(path: String, token: String?, json: String): HttpReply
+class HttpReply(val code: Int, val bytes: ByteArray) {
+    val body: String get() = bytes.decodeToString()
 }
+
+/** Talks to the online database. Throws IOException when there is no internet. */
+fun interface Http {
+    fun send(request: HttpRequest): HttpReply
+}
+
+/** The online database said no. The message is meant for the user. */
+class CloudException(message: String) : Exception(message)
 
 object SupabaseHttp : Http {
     private const val URL_BASE = "https://yqtpmpapifliurikfric.supabase.co"
@@ -25,34 +40,34 @@ object SupabaseHttp : Http {
     // Safe to publish: this key opens nothing by itself. The database rules in supabase/migrations decide.
     private const val PUBLISHABLE_KEY = "sb_publishable_RPSK4xmKUathTZvnr4kcFA_QsymSSJp"
 
-    override fun post(path: String, token: String?, json: String): HttpReply {
-        val connection = URL(URL_BASE + path).openConnection() as HttpURLConnection
+    override fun send(request: HttpRequest): HttpReply {
+        val connection = URL(URL_BASE + request.path).openConnection() as HttpURLConnection
         try {
-            connection.requestMethod = "POST"
+            connection.requestMethod = request.method
             connection.connectTimeout = 15_000
             connection.readTimeout = 30_000
-            connection.doOutput = true
             connection.setRequestProperty("apikey", PUBLISHABLE_KEY)
-            if (token != null) connection.setRequestProperty("Authorization", "Bearer $token")
-            connection.setRequestProperty("Content-Type", "application/json")
-            // A record whose id is already saved is skipped, so sending it twice is harmless.
-            // shortcut: new records only, edits are ignored too; use merge-duplicates once edits upload (Phase 2)
-            connection.setRequestProperty("Prefer", "resolution=ignore-duplicates,return=minimal")
-            connection.outputStream.use { it.write(json.toByteArray()) }
+            request.token?.let { connection.setRequestProperty("Authorization", "Bearer $it") }
+            request.prefer?.let { connection.setRequestProperty("Prefer", it) }
+            request.body?.let { body ->
+                connection.doOutput = true
+                connection.setRequestProperty("Content-Type", request.type)
+                connection.outputStream.use { it.write(body) }
+            }
             val code = connection.responseCode
             val stream = if (code < 400) connection.inputStream else connection.errorStream
-            return HttpReply(code, stream?.bufferedReader()?.use { it.readText() }.orEmpty())
+            return HttpReply(code, stream?.use { it.readBytes() } ?: ByteArray(0))
         } finally {
             connection.disconnect()
         }
     }
 }
 
-/** This phone's login, and the sending of records that wait in the outbox. */
-class Cloud(context: Context, private val outbox: OutboxDao, private val http: Http = SupabaseHttp) {
+/** This phone's login, and everything that is sent to or read from the online database. */
+class Cloud(context: Context, private val outbox: OutboxDao, private val photos: File, private val http: Http = SupabaseHttp) {
     private val prefs = context.getSharedPreferences("farmcrop_session", Context.MODE_PRIVATE)
     private val currentRole = MutableStateFlow(prefs.getString(KEY_ROLE, null))
-    private val uploading = Mutex()
+    private val accessToken: String? get() = prefs.getString(KEY_ACCESS, null)
 
     /** "owner" or "farm"; null when signed out. */
     val role: StateFlow<String?> = currentRole
@@ -61,15 +76,15 @@ class Cloud(context: Context, private val outbox: OutboxDao, private val http: H
     suspend fun signIn(email: String, password: String): String? = withContext(Dispatchers.IO) {
         try {
             val login = JSONObject().put("email", email.trim()).put("password", password)
-            val reply = http.post("/auth/v1/token?grant_type=password", null, login.toString())
+            val reply = http.send(HttpRequest("POST", "/auth/v1/token?grant_type=password", null, login.toString().toByteArray()))
             when {
                 "invalid_credentials" in reply.body -> "Wrong email or password."
-                reply.code != 200 -> "Could not sign in (error ${reply.code})."
+                reply.code != 200 -> "Could not sign in. Try again later."
                 !saveSession(reply.body) -> "This login is not set up as Owner or Farm yet."
                 else -> null
             }
         } catch (_: IOException) {
-            "No internet. Connect and try again."
+            NO_INTERNET
         }
     }
 
@@ -81,60 +96,112 @@ class Cloud(context: Context, private val outbox: OutboxDao, private val http: H
 
     /** Sends the waiting records, oldest first. False when some must be tried again later. */
     suspend fun uploadAll(): Boolean = withContext(Dispatchers.IO) {
-        uploading.withLock {
-            try {
-                for (item in outbox.all()) {
-                    val reply = send(item) ?: return@withLock true
-                    when {
-                        reply.code in 200..299 -> outbox.delete(item.seq)
-                        reply.code >= 500 || reply.code == 408 || reply.code == 429 -> return@withLock false
-                        // Refused: keep the record and show why, but let the others through.
-                        else -> outbox.setError(item.seq, "Error ${reply.code}: ${reply.body.take(200)}")
-                    }
+        try {
+            for (item in outbox.all()) {
+                if (item.tableName == PHOTOS && !File(photos, item.recordId).exists()) {
+                    outbox.setError(item.seq, "A photo is missing on this phone.")
+                    continue
                 }
-                outbox.all().isEmpty()
-            } catch (_: IOException) {
-                false
+                val reply = authorized { token -> item.request(token) } ?: return@withContext true
+                when {
+                    reply.code in 200..299 || item.isPhotoAlreadyOnline(reply) -> outbox.delete(item.seq)
+                    reply.code >= 500 || reply.code == 408 || reply.code == 429 -> return@withContext false
+                    // Refused: keep the record and show why, but let the others through.
+                    else -> outbox.setError(item.seq, reply.message())
+                }
             }
+            outbox.all().isEmpty()
+        } catch (_: IOException) {
+            false
         }
     }
 
-    /** Null when signed out. */
-    private fun send(item: OutboxItem): HttpReply? {
-        val path = "/rest/v1/${item.tableName}"
-        val token = prefs.getString(KEY_ACCESS, null) ?: return null
-        val reply = http.post(path, token, item.json)
-        if (reply.code != 401) return reply
-        // The access token lasts about an hour; trade the refresh token for a new one.
-        if (!refresh()) return null
-        return http.post(path, prefs.getString(KEY_ACCESS, null), item.json)
+    private fun OutboxItem.request(token: String) =
+        if (tableName == PHOTOS) {
+            HttpRequest("POST", "/storage/v1/object/photos/$recordId", token, File(photos, recordId).readBytes(), "image/jpeg")
+        } else {
+            val duplicates = if (merge) "merge-duplicates" else "ignore-duplicates"
+            HttpRequest("POST", "/rest/v1/$tableName", token, json.toByteArray(), prefer = "resolution=$duplicates,return=minimal")
+        }
+
+    private fun OutboxItem.isPhotoAlreadyOnline(reply: HttpReply) =
+        tableName == PHOTOS && (reply.code == 409 || "Duplicate" in reply.body)
+
+    /** Reads rows, e.g. get("tasks?work_date=gte.2026-01-05"). */
+    suspend fun get(query: String): String = answer { token -> HttpRequest("GET", "/rest/v1/$query", token) }.body
+
+    /** Runs a function of the database. */
+    suspend fun rpc(name: String, args: JsonObject = JsonObject(emptyMap())): String =
+        answer { token -> HttpRequest("POST", "/rest/v1/rpc/$name", token, args.toString().toByteArray()) }.body
+
+    suspend fun delete(query: String) {
+        answer { token -> HttpRequest("DELETE", "/rest/v1/$query", token) }
     }
 
-    private fun refresh(): Boolean {
+    /** The photo on this phone, downloaded first when it is not here yet. */
+    suspend fun photo(path: String): File = withContext(Dispatchers.IO) {
+        val file = File(photos, path)
+        if (!file.exists()) {
+            val bytes = answer { token -> HttpRequest("GET", "/storage/v1/object/authenticated/photos/$path", token) }.bytes
+            file.parentFile!!.mkdirs()
+            // Write aside first, so a cut download never looks like a photo.
+            val part = File.createTempFile("photo", null, file.parentFile)
+            part.writeBytes(bytes)
+            part.renameTo(file)
+        }
+        file
+    }
+
+    private suspend fun answer(request: (token: String) -> HttpRequest): HttpReply = withContext(Dispatchers.IO) {
+        val reply = authorized(request) ?: throw CloudException("Please sign in again.")
+        if (reply.code !in 200..299) throw CloudException(reply.message())
+        reply
+    }
+
+    private fun HttpReply.message(): String = try {
+        JSONObject(body).getString("message")
+    } catch (_: JSONException) {
+        "Error $code: ${body.take(200)}"
+    }
+
+    /** Null when signed out. */
+    private fun authorized(request: (token: String) -> HttpRequest): HttpReply? {
+        val token = accessToken ?: return null
+        val reply = http.send(request(token))
+        if (reply.code != 401) return reply
+        // The access token lasts about an hour; trade the refresh token for a new one.
+        refresh(token)
+        return http.send(request(accessToken ?: return null))
+    }
+
+    /** One at a time: a refresh token works only once. */
+    @Synchronized
+    private fun refresh(expired: String) {
+        if (accessToken != expired) return
         val body = JSONObject().put("refresh_token", prefs.getString(KEY_REFRESH, null))
-        val reply = http.post("/auth/v1/token?grant_type=refresh_token", null, body.toString())
+        val reply = http.send(HttpRequest("POST", "/auth/v1/token?grant_type=refresh_token", null, body.toString().toByteArray()))
         if (reply.code == 429 || reply.code >= 500) throw IOException("Refresh failed: ${reply.code}")
-        val ok = reply.code == 200 && saveSession(reply.body)
-        if (!ok) signOut()
-        return ok
+        if (reply.code != 200 || !saveSession(reply.body)) signOut()
     }
 
     private fun saveSession(body: String): Boolean {
-        val json = JSONObject(body)
-        val role = json.getJSONObject("user").optJSONObject("app_metadata")?.optString("role")
+        val session = JSONObject(body)
+        val role = session.getJSONObject("user").optJSONObject("app_metadata")?.optString("role")
         if (role != "owner" && role != "farm") return false
         prefs.edit()
-            .putString(KEY_ACCESS, json.getString("access_token"))
-            .putString(KEY_REFRESH, json.getString("refresh_token"))
+            .putString(KEY_ACCESS, session.getString("access_token"))
+            .putString(KEY_REFRESH, session.getString("refresh_token"))
             .putString(KEY_ROLE, role)
             .commit()
         currentRole.value = role
         return true
     }
 
-    private companion object {
-        const val KEY_ACCESS = "access_token"
-        const val KEY_REFRESH = "refresh_token"
-        const val KEY_ROLE = "role"
+    companion object {
+        const val PHOTOS = "photos"
+        const val NO_INTERNET = "No internet. Connect and try again."
+        private const val KEY_ACCESS = "access_token"
+        private const val KEY_REFRESH = "refresh_token"
+        private const val KEY_ROLE = "role"
     }
 }

@@ -5,8 +5,8 @@ import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
-import org.json.JSONObject
 import org.junit.After
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -16,69 +16,34 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
-import java.io.IOException
+import java.io.File
+import java.time.Instant
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
 class CloudTest {
-    /** Acts like Supabase: a record whose id is already saved is skipped. */
-    private class FakeServer : Http {
-        var online = true
-        var loseNextReply = false
-        var role: String? = "farm"
-        var tokenNumber = 1
-        var refreshAccepted = true
-        var posts = 0
-        val saved = linkedMapOf<String, String>()
-
-        override fun post(path: String, token: String?, json: String): HttpReply {
-            if (!online) throw IOException("offline")
-            val body = JSONObject(json)
-            return when (path) {
-                "/auth/v1/token?grant_type=password" ->
-                    if (body.getString("password") == "right") session()
-                    else HttpReply(400, """{"error_code":"invalid_credentials"}""")
-                "/auth/v1/token?grant_type=refresh_token" ->
-                    if (refreshAccepted) session() else HttpReply(400, "{}")
-                "/rest/v1/test_notes" -> {
-                    if (token != "access$tokenNumber") return HttpReply(401, "{}")
-                    if (body.getString("note") == "bad") return HttpReply(400, "bad note")
-                    posts++
-                    saved.putIfAbsent(body.getString("id"), body.getString("note"))
-                    if (loseNextReply) {
-                        loseNextReply = false
-                        throw IOException("reply lost")
-                    }
-                    HttpReply(201, "")
-                }
-                else -> HttpReply(404, "")
-            }
-        }
-
-        private fun session() = HttpReply(
-            200,
-            """{"access_token":"access$tokenNumber","refresh_token":"r",
-                "user":{"app_metadata":{${role?.let { "\"role\":\"$it\"" }.orEmpty()}}}}""",
-        )
-    }
-
     private val context: Context = ApplicationProvider.getApplicationContext()
     private val db = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java).build()
     private val outbox = db.outboxDao()
     private val server = FakeServer()
-    private val cloud = Cloud(context, outbox, server)
+    private val photos = File(context.filesDir, "photos")
+    private val cloud = Cloud(context, outbox, photos, server)
+    private val store = Store(db, cloud, photos) {}
+    private val now = Instant.parse("2026-01-05T03:00:00Z")
 
     @After
     fun close() = db.close()
 
-    private suspend fun add(note: String) =
-        outbox.add(OutboxItem(tableName = "test_notes", json = """{"id":"${newId()}","note":"$note"}"""))
+    private suspend fun signIn() = assertNull(cloud.signIn("a@x.ph", "right"))
+    private suspend fun add(name: String): Worker = Worker(name = name, job = "x").also { store.save("workers", it.id, it) }
+    private suspend fun waiting() = outbox.observeCount().first()
+    private fun savedNames() = server.rows("workers").values.map { it.getString("name") }
 
     @Test
     fun wrongPasswordOfflineAndMissingRoleAreRefused() = runBlocking {
         assertEquals("Wrong email or password.", cloud.signIn("a@x.ph", "wrong"))
         server.online = false
-        assertEquals("No internet. Connect and try again.", cloud.signIn("a@x.ph", "right"))
+        assertEquals(Cloud.NO_INTERNET, cloud.signIn("a@x.ph", "right"))
         server.online = true
         server.role = null
         assertNotNull(cloud.signIn("a@x.ph", "right"))
@@ -87,68 +52,137 @@ class CloudTest {
 
     @Test
     fun signInIsRememberedUntilSignOut() = runBlocking {
-        assertNull(cloud.signIn("a@x.ph", "right"))
-        assertEquals("farm", Cloud(context, outbox, server).role.value)
+        signIn()
+        assertEquals("farm", Cloud(context, outbox, photos, server).role.value)
         cloud.signOut()
-        assertNull(Cloud(context, outbox, server).role.value)
+        assertNull(Cloud(context, outbox, photos, server).role.value)
     }
 
     @Test
     fun offlineRecordsWaitThenUploadInOrder() = runBlocking {
-        cloud.signIn("a@x.ph", "right")
+        signIn()
         server.online = false
         add("one")
         add("two")
         assertFalse(cloud.uploadAll())
-        assertEquals(2, outbox.observeCount().first())
+        assertEquals(2, waiting())
         server.online = true
         assertTrue(cloud.uploadAll())
-        assertEquals(listOf("one", "two"), server.saved.values.toList())
-        assertEquals(0, outbox.observeCount().first())
+        assertEquals(listOf("one", "two"), savedNames())
+        assertEquals(0, waiting())
     }
 
     @Test
     fun recordSentAgainAfterLostReplyIsNotDuplicated() = runBlocking {
-        cloud.signIn("a@x.ph", "right")
+        signIn()
         add("one")
         server.loseNextReply = true
         assertFalse(cloud.uploadAll())
         assertTrue(cloud.uploadAll())
         assertEquals(2, server.posts)
-        assertEquals(1, server.saved.size)
+        assertEquals(1, savedNames().size)
+    }
+
+    @Test
+    fun sendingAgainNeverUndoesTheOwnersDecisionButEditsDoChange() = runBlocking {
+        signIn()
+        val worker = add("one")
+        cloud.uploadAll()
+        store.save("workers", worker.id, worker.copy(name = "ignored"))
+        cloud.uploadAll()
+        assertEquals(listOf("one"), savedNames())
+        store.save("workers", worker.id, worker.copy(name = "edited"), edit = true)
+        cloud.uploadAll()
+        assertEquals(listOf("edited"), savedNames())
     }
 
     @Test
     fun expiredLoginIsRenewed() = runBlocking {
-        cloud.signIn("a@x.ph", "right")
+        signIn()
         add("one")
         server.tokenNumber = 2
         assertTrue(cloud.uploadAll())
-        assertEquals(1, server.saved.size)
+        assertEquals(1, savedNames().size)
     }
 
     @Test
     fun endedLoginSignsOutButKeepsRecords() = runBlocking {
-        cloud.signIn("a@x.ph", "right")
+        signIn()
         add("one")
         server.tokenNumber = 2
         server.refreshAccepted = false
         cloud.uploadAll()
         assertNull(cloud.role.value)
-        assertEquals(1, outbox.observeCount().first())
-        cloud.signIn("a@x.ph", "right")
+        assertEquals(1, waiting())
+        signIn()
         assertTrue(cloud.uploadAll())
-        assertEquals(1, server.saved.size)
+        assertEquals(1, savedNames().size)
     }
 
     @Test
     fun refusedRecordIsKeptAndDoesNotBlockOthers() = runBlocking {
-        cloud.signIn("a@x.ph", "right")
+        signIn()
         add("bad")
         add("good")
         assertFalse(cloud.uploadAll())
-        assertEquals(listOf("good"), server.saved.values.toList())
-        assertEquals(1, outbox.observeCount().first())
-        assertEquals("Error 400: bad note", outbox.observeError().first())
+        assertEquals(listOf("good"), savedNames())
+        assertEquals(1, waiting())
+        assertEquals("bad record", outbox.observeError().first())
+    }
+
+    @Test
+    fun photosUploadOnceAndDownloadWhenMissing() = runBlocking {
+        signIn()
+        val file = File(photos, "attendance/1.jpg").apply { parentFile!!.mkdirs(); writeText("jpeg") }
+        store.queuePhoto("attendance/1.jpg")
+        store.queuePhoto("attendance/1.jpg")
+        store.queuePhoto("attendance/lost.jpg")
+        cloud.uploadAll()
+        assertEquals("Only the lost one still waits", 1, waiting())
+        file.delete()
+        assertArrayEquals("jpeg".toByteArray(), cloud.photo("attendance/1.jpg").readBytes())
+    }
+
+    @Test
+    fun syncTakesOverOnlineChangesButKeepsWhatStillWaits() = runBlocking {
+        server.role = "owner"
+        signIn()
+        val old = add("old")
+        store.sync(now)
+        // Changed on the website, while this phone added one that is refused.
+        server.rows("workers").getValue(old.id).put("name", "new").put("some_future_column", 1)
+        val stuck = add("bad")
+        server.rows("worker_pay")[old.id] = org.json.JSONObject("""{"worker_id":"${old.id}","pay_type":"DAILY","rate_centavos":50000,"piece_unit":null}""")
+        store.sync(now)
+        assertEquals(setOf("new", "bad"), store.list<Worker>("workers").map { it.name }.toSet())
+        assertEquals(50000L, store.list<WorkerPay>("worker_pay").single().rateCentavos)
+        server.rows("workers").remove(old.id)
+        store.sync(now)
+        assertEquals(listOf(stuck.id), store.list<Worker>("workers").map { it.id })
+        store.signOut()
+        assertTrue(store.list<WorkerPay>("worker_pay").isEmpty())
+    }
+
+    @Test
+    fun farmPhoneNeverAsksForPay() = runBlocking {
+        signIn()
+        server.answers["worker_pay"] = "not even readable"
+        assertTrue(store.sync(now))
+    }
+
+    @Test
+    fun updateFromVersion020KeepsWorking() = runBlocking {
+        val name = "old.db"
+        context.openOrCreateDatabase(name, 0, null).apply {
+            execSQL("CREATE TABLE workers (id TEXT NOT NULL PRIMARY KEY, name TEXT NOT NULL)")
+            execSQL("CREATE TABLE outbox (seq INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, tableName TEXT NOT NULL, json TEXT NOT NULL, error TEXT)")
+            execSQL("INSERT INTO outbox (tableName, json) VALUES ('test_notes', '{}')")
+            version = 1
+            close()
+        }
+        val updated = Room.databaseBuilder(context, AppDatabase::class.java, name).addMigrations(AppDatabase.FROM_1_TO_2).build()
+        updated.outboxDao().add(OutboxItem(tableName = "workers", recordId = "1"))
+        assertEquals(1, updated.outboxDao().all().size)
+        updated.close()
     }
 }

@@ -2,6 +2,7 @@ plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
     alias(libs.plugins.kotlin.compose)
+    alias(libs.plugins.kotlin.serialization)
     alias(libs.plugins.ksp)
 }
 
@@ -58,14 +59,12 @@ android {
     testOptions {
         unitTests.isIncludeAndroidResources = true
     }
+    // fil.json, shared with the website.
+    sourceSets["main"].assets.srcDir("../i18n")
     buildFeatures {
         compose = true
         buildConfig = true
     }
-}
-
-ksp {
-    arg("room.schemaLocation", "$projectDir/schemas")
 }
 
 dependencies {
@@ -93,9 +92,13 @@ dependencies {
     implementation(libs.androidx.exifinterface)
 
     implementation(libs.androidx.work.runtime)
+    implementation(libs.kotlinx.serialization.json)
 
     implementation(libs.coil.compose)
 
+    debugImplementation(libs.androidx.compose.ui.test.manifest)
+    testImplementation(platform(libs.androidx.compose.bom))
+    testImplementation(libs.androidx.compose.ui.test)
     testImplementation(libs.junit)
     testImplementation(libs.robolectric)
     testImplementation(libs.androidx.test.core)

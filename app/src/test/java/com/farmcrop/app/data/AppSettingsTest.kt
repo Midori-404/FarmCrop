@@ -37,8 +37,9 @@ class AppSettingsTest {
     }
 
     @Test
-    fun defaultWorkStartIsSevenAm() {
-        assertEquals(7 * 60, settings.workStartMinutes)
-        assertEquals(15, settings.graceMinutes)
+    fun pinIsSavedLikeOnTheWebsite() {
+        // sha256("salt:4821")
+        assertTrue(checkPin("4821", "salt:" + java.security.MessageDigest.getInstance("SHA-256").digest("salt:4821".toByteArray()).joinToString("") { "%02x".format(it) }))
+        assertFalse(checkPin("4821", null))
     }
 }
