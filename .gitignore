@@ -13,3 +13,4 @@ build/
 *.jks
 *.keystore
 keystore.properties
+.kotlin/
