@@ -35,8 +35,12 @@ android {
     buildTypes {
         release {
             isMinifyEnabled = false
-            if (releaseStoreFile != null) {
-                signingConfig = signingConfigs.getByName("release")
+            // Without the real key (e.g. before the GitHub secrets are set up) the
+            // release is signed with a temporary test key, so it can still be installed.
+            signingConfig = if (releaseStoreFile != null) {
+                signingConfigs.getByName("release")
+            } else {
+                signingConfigs.getByName("debug")
             }
         }
         debug {
@@ -51,8 +55,12 @@ android {
     kotlinOptions {
         jvmTarget = "17"
     }
+    testOptions {
+        unitTests.isIncludeAndroidResources = true
+    }
     buildFeatures {
         compose = true
+        buildConfig = true
     }
 }
 
@@ -87,4 +95,7 @@ dependencies {
     implementation(libs.coil.compose)
 
     testImplementation(libs.junit)
+    testImplementation(libs.robolectric)
+    testImplementation(libs.androidx.test.core)
+    testImplementation(libs.kotlinx.coroutines.test)
 }
