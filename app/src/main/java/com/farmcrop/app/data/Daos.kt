@@ -1,4 +1,4 @@
-package com.farncrop.app.data
+package com.farmcrop.app.data
 
 import androidx.room.Dao
 import androidx.room.Query

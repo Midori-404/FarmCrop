@@ -16,7 +16,7 @@ export default function AdminPage() {
   return (
     <div className="layout">
       <aside className="sidebar">
-        <Link to="/" className="sidebar-brand">← FarnCrop</Link>
+        <Link to="/" className="sidebar-brand">← FarmCrop</Link>
         <h2>Admin</h2>
         <ul>
           {ADMIN_SECTIONS.map((s) => (

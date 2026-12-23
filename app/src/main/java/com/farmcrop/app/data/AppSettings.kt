@@ -1,4 +1,4 @@
-package com.farncrop.app.data
+package com.farmcrop.app.data
 
 import android.content.Context
 import java.security.MessageDigest
@@ -8,7 +8,7 @@ enum class DeviceMode { FARM, OWNER }
 
 /** Small settings stored on this phone only. */
 class AppSettings(context: Context) {
-    private val prefs = context.getSharedPreferences("farncrop_settings", Context.MODE_PRIVATE)
+    private val prefs = context.getSharedPreferences("farmcrop_settings", Context.MODE_PRIVATE)
 
     var deviceMode: DeviceMode?
         get() = prefs.getString(KEY_MODE, null)?.let { DeviceMode.valueOf(it) }

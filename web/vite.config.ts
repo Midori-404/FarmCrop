@@ -7,7 +7,7 @@ export default defineConfig({
   // Relative paths so the site works at https://<user>.github.io/<repo>/
   base: './',
   define: {
-    __APP_VERSION__: JSON.stringify(process.env.FARNCROP_WEB_VERSION ?? 'dev'),
+    __APP_VERSION__: JSON.stringify(process.env.FARMCROP_WEB_VERSION ?? 'dev'),
   },
   test: {
     environment: 'jsdom',

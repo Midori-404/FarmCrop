@@ -5,9 +5,9 @@ export default function HomePage() {
     <main className="home">
       <header className="brand">
         <img src="./favicon.svg" alt="" width={56} height={56} />
-        <h1>FarnCrop</h1>
+        <h1>FarmCrop</h1>
       </header>
-      <p className="muted">Choose how you want to open FarnCrop on this computer.</p>
+      <p className="muted">Choose how you want to open FarmCrop on this computer.</p>
       <nav className="mode-grid">
         <Link to="/admin" className="mode-card admin">
           <span className="mode-icon" aria-hidden>📊</span>

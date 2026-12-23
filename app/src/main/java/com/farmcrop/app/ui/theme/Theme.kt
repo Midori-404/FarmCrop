@@ -1,4 +1,4 @@
-package com.farncrop.app.ui.theme
+package com.farmcrop.app.ui.theme
 
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Typography
@@ -31,6 +31,6 @@ private val typography = Typography(
 )
 
 @Composable
-fun FarnCropTheme(content: @Composable () -> Unit) {
+fun FarmCropTheme(content: @Composable () -> Unit) {
     MaterialTheme(colorScheme = colors, typography = typography, content = content)
 }

@@ -1,4 +1,4 @@
-# FarnCrop – Build Phases
+# FarmCrop – Build Phases
 
 Two apps that share one online database:
 

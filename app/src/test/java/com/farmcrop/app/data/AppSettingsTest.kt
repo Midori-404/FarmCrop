@@ -1,4 +1,4 @@
-package com.farncrop.app.data
+package com.farmcrop.app.data
 
 import androidx.test.core.app.ApplicationProvider
 import org.junit.Assert.assertEquals

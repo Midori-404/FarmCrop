@@ -10,7 +10,7 @@ export default function FarmPage() {
   return (
     <main className="farm">
       <header className="farm-header">
-        <Link to="/" className="back">← FarnCrop</Link>
+        <Link to="/" className="back">← FarmCrop</Link>
         <h1>Farm</h1>
       </header>
       <div className="big-buttons">

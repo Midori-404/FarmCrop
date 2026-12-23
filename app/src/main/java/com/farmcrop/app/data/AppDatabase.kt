@@ -1,4 +1,4 @@
-package com.farncrop.app.data
+package com.farmcrop.app.data
 
 import android.content.Context
 import androidx.room.Database
@@ -24,6 +24,6 @@ abstract class AppDatabase : RoomDatabase() {
 
     companion object {
         fun create(context: Context): AppDatabase =
-            Room.databaseBuilder(context, AppDatabase::class.java, "farncrop.db").build()
+            Room.databaseBuilder(context, AppDatabase::class.java, "farmcrop.db").build()
     }
 }

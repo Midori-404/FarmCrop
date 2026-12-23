@@ -14,7 +14,7 @@ function renderAt(path: string) {
   )
 }
 
-describe('FarnCrop website', () => {
+describe('FarmCrop website', () => {
   it('home page offers Admin and Farm', () => {
     renderAt('/')
     expect(screen.getByRole('link', { name: /admin/i })).toBeInTheDocument()

@@ -14,5 +14,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "FarnCrop"
+rootProject.name = "FarmCrop"
 include(":app")

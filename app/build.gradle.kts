@@ -6,28 +6,28 @@ plugins {
 }
 
 // Release signing comes from environment variables (set by GitHub Actions from repo secrets).
-val releaseStoreFile: String? = System.getenv("FARNCROP_KEYSTORE_PATH")
+val releaseStoreFile: String? = System.getenv("FARMCROP_KEYSTORE_PATH")
 
 android {
-    namespace = "com.farncrop.app"
+    namespace = "com.farmcrop.app"
     compileSdk = 35
 
     defaultConfig {
-        applicationId = "com.farncrop.app"
+        applicationId = "com.farmcrop.app"
         minSdk = 26
         targetSdk = 35
         // CI passes the build number and tag; local builds use 1 / "dev".
-        versionCode = (System.getenv("FARNCROP_VERSION_CODE") ?: "1").toInt()
-        versionName = System.getenv("FARNCROP_VERSION_NAME") ?: "0.1.0-dev"
+        versionCode = (System.getenv("FARMCROP_VERSION_CODE") ?: "1").toInt()
+        versionName = System.getenv("FARMCROP_VERSION_NAME") ?: "0.1.0-dev"
     }
 
     signingConfigs {
         if (releaseStoreFile != null) {
             create("release") {
                 storeFile = file(releaseStoreFile)
-                storePassword = System.getenv("FARNCROP_KEYSTORE_PASSWORD")
-                keyAlias = System.getenv("FARNCROP_KEY_ALIAS")
-                keyPassword = System.getenv("FARNCROP_KEY_PASSWORD")
+                storePassword = System.getenv("FARMCROP_KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("FARMCROP_KEY_ALIAS")
+                keyPassword = System.getenv("FARMCROP_KEY_PASSWORD")
             }
         }
     }

@@ -1,4 +1,4 @@
-package com.farncrop.app
+package com.farmcrop.app
 
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -11,20 +11,20 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import com.farncrop.app.ui.theme.FarnCropTheme
+import com.farmcrop.app.ui.theme.FarmCropTheme
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent {
-            FarnCropTheme {
+            FarmCropTheme {
                 Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                     Column(
                         Modifier.fillMaxSize(),
                         verticalArrangement = Arrangement.Center,
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
-                        Text("FarnCrop", style = MaterialTheme.typography.headlineLarge)
+                        Text("FarmCrop", style = MaterialTheme.typography.headlineLarge)
                         Text("Version ${BuildConfig.VERSION_NAME}")
                     }
                 }

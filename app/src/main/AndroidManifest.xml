@@ -10,12 +10,12 @@
     <uses-permission android:name="android.permission.INTERNET" />
 
     <application
-        android:name=".FarnCropApp"
+        android:name=".FarmCropApp"
         android:allowBackup="false"
         android:icon="@android:drawable/ic_menu_camera"
         android:label="@string/app_name"
         android:supportsRtl="true"
-        android:theme="@style/Theme.FarnCrop">
+        android:theme="@style/Theme.FarmCrop">
         <activity
             android:name=".MainActivity"
             android:exported="true"

@@ -28,9 +28,9 @@ jobs:
         run: npm test
       - name: Build website
         env:
-          FARNCROP_WEB_VERSION: ${{ github.sha }}
+          FARMCROP_WEB_VERSION: ${{ github.sha }}
         run: |
-          export FARNCROP_WEB_VERSION="${FARNCROP_WEB_VERSION:0:7}"
+          export FARMCROP_WEB_VERSION="${FARMCROP_WEB_VERSION:0:7}"
           npm run build
 
       - uses: actions/upload-pages-artifact@v3
