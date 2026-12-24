@@ -1,6 +1,8 @@
 # Changelog
 
-## v0.3.0 – not released yet
+## v0.3.0 – 2026-12-24
+
+Passed all automatic tests, but not tried on a real phone yet. Until it is, do not use it for real pay.
 
 Phases 2 to 13 of [the plan](docs/PHASES.md). How to use it: [docs/GUIDE.md](docs/GUIDE.md).
 
