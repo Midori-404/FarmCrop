@@ -1,6 +1,6 @@
 package com.farmcrop.app.farm
 
-import android.Manifest
+import android.annotation.SuppressLint
 import android.app.AlarmManager
 import android.app.Notification
 import android.app.NotificationChannel
@@ -9,12 +9,10 @@ import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
-import android.content.pm.PackageManager
 import android.media.AudioAttributes
 import android.media.RingtoneManager
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
-import androidx.core.content.ContextCompat
 import com.farmcrop.app.CheckActivity
 import com.farmcrop.app.FarmCropApp
 import com.farmcrop.app.R
@@ -71,9 +69,11 @@ suspend fun openChecks(store: Store, now: Instant): List<PhotoCheck> {
 /** Marks unanswered checks as missed once their time is up. Returns the ones still open. */
 suspend fun closeChecks(store: Store, now: Instant): List<PhotoCheck> {
     val settings = store.settings()
-    val (late, open) = store.list<PhotoCheck>(OPEN_CHECKS).partition { deadline(it, settings) <= now }
-    late.forEach { finishCheck(store, it.copy(status = CheckStatus.MISSED)) }
-    return open
+    // An answered check only waits for its GPS; it gets a minute more and is never turned into a missed one.
+    val (due, open) = store.list<PhotoCheck>(OPEN_CHECKS)
+        .partition { deadline(it, settings).plusSeconds(if (it.respondedAt == null) 0 else 60) <= now }
+    due.forEach { finishCheck(store, if (it.respondedAt == null) it.copy(status = CheckStatus.MISSED) else it) }
+    return open.filter { it.respondedAt == null }
 }
 
 suspend fun finishCheck(store: Store, check: PhotoCheck) {
@@ -142,6 +142,7 @@ class CheckReceiver : BroadcastReceiver() {
             alarms(context).setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at.toEpochMilli(), intent(context, action))
         }
 
+        @SuppressLint("MissingPermission") // canNotify checks it
         private fun notify(context: Context, limit: Duration) {
             val channel = NotificationChannel(CHANNEL, t("Photo check"), NotificationManager.IMPORTANCE_HIGH).apply {
                 setSound(
@@ -172,5 +173,4 @@ class CheckReceiver : BroadcastReceiver() {
     }
 }
 
-fun canNotify(context: Context): Boolean = android.os.Build.VERSION.SDK_INT < 33 ||
-    ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+fun canNotify(context: Context): Boolean = NotificationManagerCompat.from(context).areNotificationsEnabled()

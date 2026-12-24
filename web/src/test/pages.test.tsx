@@ -1,10 +1,10 @@
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import App from '../App.tsx'
 import { ADMIN_SECTIONS } from '../pages/AdminPage.tsx'
-import { addDays, today } from '../lib.ts'
+import { addDays, hashPin, today } from '../lib.ts'
 import { newDatabase, runMigrations } from './database.ts'
 import { fakeSupabase } from './fakeSupabase.ts'
 
@@ -154,7 +154,7 @@ describe('Farm pages', () => {
     document.body.innerHTML = ''
     open('farm', '/farm/manual')
     await choose('Worker', 'Ana')
-    await fill('Time today', '00:00')
+    await fill('Time', '00:00')
     await fill('Caretaker PIN', '1111')
     await click('Save')
     expect(await screen.findByRole('alert')).toHaveTextContent('Wrong PIN.')
@@ -162,6 +162,22 @@ describe('Farm pages', () => {
     await click('Save')
     await screen.findByRole('status')
     expect(await rows('select type, source, status from attendance')).toEqual([{ type: 'IN', source: 'MANUAL', status: 'PENDING_REVIEW' }])
+  })
+
+  it('a time-out forgotten yesterday can still be logged, and is then paid', async () => {
+    await db.exec(`update settings set caretaker_pin = null;
+      insert into attendance (worker_id, type, "timestamp", work_date) values ('${ANA}', 'IN', '${yesterday}T07:00+08', '${yesterday}')`)
+    await db.query(`update settings set caretaker_pin = $1`, [await hashPin('4821')])
+    open('farm', '/farm/manual')
+    await choose('Worker', 'Ana')
+    await user.selectOptions(screen.getByLabelText('Time in or out'), 'OUT')
+    fireEvent.change(screen.getByLabelText('Day'), { target: { value: yesterday } })
+    fireEvent.change(screen.getByLabelText('Time'), { target: { value: '17:00' } })
+    await fill('Caretaker PIN', '4821')
+    await click('Save')
+    await screen.findByRole('status')
+    await db.exec(`update attendance set status = 'APPROVED' where status = 'PENDING_REVIEW'`)
+    expect(await rows(`select days, no_time_out from payroll_preview('${yesterday}', '${yesterday}')`)).toEqual([{ days: '1', no_time_out: 0 }])
   })
 
   it('task progress and advance requests wait for the owner', async () => {

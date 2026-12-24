@@ -3,6 +3,8 @@ package com.farmcrop.app.ui
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.MaterialTheme
@@ -47,12 +49,14 @@ import com.farmcrop.app.data.TaskProgress
 import com.farmcrop.app.data.WorkDay
 import com.farmcrop.app.data.Worker
 import com.farmcrop.app.data.WorkerPay
+import com.farmcrop.app.data.allPages
 import com.farmcrop.app.data.hashPin
 import com.farmcrop.app.data.json
 import com.farmcrop.app.data.newId
 import com.farmcrop.app.data.today
 import com.farmcrop.app.farm.CheckReceiver
 import com.farmcrop.app.farm.average
+import com.farmcrop.app.farm.canNotify
 import com.farmcrop.app.t
 import com.farmcrop.app.tFlags
 import kotlinx.coroutines.Dispatchers
@@ -88,6 +92,7 @@ fun OwnerHome(app: FarmCropApp, onBack: (() -> Unit)?, go: (String) -> Unit) {
             TextButton({ action.run { app.store.signOut() } }) { Text(t("Sign out")) }
         }
         if (onBack != null) {
+            if (!canNotify(app)) ErrorText(t("Notifications are off, so photo checks cannot ring. Allow them in the phone's settings."))
             OutlinedButton({ CheckReceiver.test(app); ringing = true }) { Text(t("Test alarm in 2 minutes")) }
             if (ringing) Text(t("The photo check rings in 2 minutes. You can switch the screen off."))
         }
@@ -111,7 +116,7 @@ fun OwnerSection(app: FarmCropApp, section: String, back: () -> Unit) = when (se
 private suspend inline fun <reified T> FarmCropApp.online(query: String): List<T> = json.decodeFromString(store.cloud.get(query))
 
 private suspend fun FarmCropApp.workDays(from: LocalDate, to: LocalDate): List<WorkDay> =
-    json.decodeFromString(store.cloud.rpc("attendance_days", period(from, to)))
+    allPages { store.cloud.rpc("attendance_days?order=work_date,name,worker_id&$it", period(from, to)) }
 
 private fun period(from: LocalDate, to: LocalDate) = buildJsonObject {
     put("from_day", from.toString())
@@ -551,10 +556,11 @@ private fun HistoryScreen(app: FarmCropApp, back: () -> Unit) {
     val action = rememberAction()
     val history = rememberLoad(from, to) {
         val payrolls = app.online<Payroll>("payrolls?from_day=lte.$to&to_day=gte.$from&order=from_day").associateBy { it.id }
-        val slips = if (payrolls.isEmpty()) emptyList() else app.online<Payslip>("payslips?payroll_id=in.(${payrolls.keys.joinToString(",")})&order=worker_name")
+        val slips = if (payrolls.isEmpty()) emptyList() else allPages<Payslip> { app.store.cloud.get("payslips?payroll_id=in.(${payrolls.keys.joinToString(",")})&order=worker_name,id&$it") }
         Triple(app.workDays(from, to), slips, payrolls)
     }
-    Screen(t("History & Excel"), back) {
+    // A list that draws only what is visible: a year can be thousands of days.
+    Screen(t("History & Excel"), back, scroll = false) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             DayField(t("From"), from) { from = it; if (to < it) to = it }
             DayField(t("To"), to) { to = it; if (from > it) from = it }
@@ -573,8 +579,10 @@ private fun HistoryScreen(app: FarmCropApp, back: () -> Unit) {
                 share(context, file, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
             }
         }
-        slips.forEach { Text("${t("Pay")} ${payrolls[it.payrollId]?.fromDay} – ${payrolls[it.payrollId]?.toDay} · ${it.workerName} · ${peso(it.netCentavos)}", fontWeight = FontWeight.Bold) }
-        days.forEach { Text("${it.workDate} · ${it.name} · ${stateName(it.state)} · ${time(it.firstIn)} – ${time(it.lastOut)} · ${hours(it.minutes)}") }
+        LazyColumn(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            items(slips) { Text("${t("Pay")} ${payrolls[it.payrollId]?.fromDay} – ${payrolls[it.payrollId]?.toDay} · ${it.workerName} · ${peso(it.netCentavos)}", fontWeight = FontWeight.Bold) }
+            items(days) { Text("${it.workDate} · ${it.name} · ${stateName(it.state)} · ${time(it.firstIn)} – ${time(it.lastOut)} · ${hours(it.minutes)}") }
+        }
     }
 }
 

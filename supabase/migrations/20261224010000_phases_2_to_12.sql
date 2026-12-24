@@ -338,6 +338,17 @@ begin
   if to_day > public.farm_today() then
     raise exception 'The last day of the period is still in the future.';
   end if;
+  -- An older payroll would take what the newer one carried over, and the next payroll would take it again.
+  if exists (select 1 from public.payrolls p where p.from_day > payroll_save.to_day) then
+    raise exception 'A later period is already paid. Undo that payroll first.';
+  end if;
+  -- Their day would be saved as unpaid and could never be paid again. After 16 hours it is a forgotten time-out.
+  if exists (select 1 from public.attendance_days(greatest(from_day, public.farm_today() - 1), to_day) d
+             where d.clocked_in and d.first_in > now() - interval '16 hours') then
+    raise exception 'Some workers are still clocked in. Save after they time out, or end the period earlier.';
+  end if;
+  -- Nothing may be approved or added between counting it and marking it as deducted.
+  lock table public.cash_advances, public.deductions, public.attendance, public.task_progress in share row exclusive mode;
   select (select count(*) from public.attendance a where a.status = 'PENDING_REVIEW' and a.work_date between from_day and to_day)
        + (select count(*) from public.task_progress p join public.tasks t on t.id = p.task_id
           where p.status = 'PENDING_REVIEW' and t.work_date between from_day and to_day) into waiting;

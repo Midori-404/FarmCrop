@@ -5,6 +5,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.json.JsonObject
 import org.json.JSONException
 import org.json.JSONObject
@@ -29,6 +30,18 @@ class HttpReply(val code: Int, val bytes: ByteArray) {
 /** Talks to the online database. Throws IOException when there is no internet. */
 fun interface Http {
     fun send(request: HttpRequest): HttpReply
+}
+
+const val PAGE = 1000
+
+/** Supabase gives at most 1000 rows at a time; this reads them all. The query needs a complete order. */
+suspend inline fun <reified T> allPages(read: suspend (page: String) -> String): List<T> {
+    val rows = mutableListOf<T>()
+    do {
+        val page = json.decodeFromString<List<T>>(read("limit=$PAGE&offset=${rows.size}"))
+        rows += page
+    } while (page.size == PAGE)
+    return rows
 }
 
 /** The online database said no. The message is meant for the user. */
@@ -130,7 +143,7 @@ class Cloud(context: Context, private val outbox: OutboxDao, private val photos:
     /** Reads rows, e.g. get("tasks?work_date=gte.2026-01-05"). */
     suspend fun get(query: String): String = answer { token -> HttpRequest("GET", "/rest/v1/$query", token) }.body
 
-    /** Runs a function of the database. */
+    /** Runs a function of the database. The name may end in ?order=… and so on. */
     suspend fun rpc(name: String, args: JsonObject = JsonObject(emptyMap())): String =
         answer { token -> HttpRequest("POST", "/rest/v1/rpc/$name", token, args.toString().toByteArray()) }.body
 

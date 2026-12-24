@@ -58,6 +58,7 @@ fun LiveCamera(app: FarmCropApp, button: String, face: Boolean, enabled: Boolean
     val capture = remember { ImageCapture.Builder().setCaptureMode(ImageCapture.CAPTURE_MODE_MINIMIZE_LATENCY).build() }
     var front by remember { mutableStateOf(face) }
     var ready by remember { mutableStateOf(false) }
+    var taking by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     var taken by remember { mutableStateOf<File?>(null) }
     val problem = t("The camera cannot be opened. Allow it in the phone's settings, or use the manual log.")
@@ -103,11 +104,13 @@ fun LiveCamera(app: FarmCropApp, button: String, face: Boolean, enabled: Boolean
             error = t("This photo cannot be read.")
         }
         taken = null
+        taking = false
     }
 
     AndroidView({ preview }, Modifier.fillMaxWidth().height(360.dp))
     ErrorText(error)
-    BigButton(button, enabled && ready && taken == null) {
+    BigButton(button, enabled && ready && !taking) {
+        taking = true
         val file = File.createTempFile("camera", ".jpg", context.cacheDir)
         capture.takePicture(
             ImageCapture.OutputFileOptions.Builder(file).build(), ContextCompat.getMainExecutor(context),
@@ -117,6 +120,7 @@ fun LiveCamera(app: FarmCropApp, button: String, face: Boolean, enabled: Boolean
                 }
 
                 override fun onError(e: ImageCaptureException) {
+                    taking = false
                     error = t("This photo cannot be read.")
                 }
             },

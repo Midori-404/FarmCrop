@@ -83,11 +83,11 @@ fun message(e: Exception): String = when (e) {
     else -> e.message ?: e.toString()
 }
 
-/** Loads when the screen opens, when a key changes, and on reload(). */
+/** Loads when the screen opens, when a key changes, and on reload(). Never shows the data of other keys, e.g. of other dates. */
 @Composable
 fun <T> rememberLoad(vararg keys: Any?, load: suspend () -> T): Load<T> {
-    val state = remember { Load<T>() }
-    LaunchedEffect(state.turn, *keys) {
+    val state = remember(*keys) { Load<T>() }
+    LaunchedEffect(state, state.turn) {
         try {
             state.data = load()
             state.error = null
@@ -125,8 +125,7 @@ class Action(private val scope: CoroutineScope) {
 }
 
 @Composable
-fun rememberAction(): Action {
-    val scope = rememberCoroutineScope()
+fun rememberAction(scope: CoroutineScope = rememberCoroutineScope()): Action {
     return remember { Action(scope) }
 }
 

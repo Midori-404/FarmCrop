@@ -25,9 +25,12 @@ export function fakeSupabase(db: PGlite, login: { role: 'owner' | 'farm' }) {
     private order_: string[] = []
     private build: (where: string) => string
     private table: string
-    constructor(table: string) {
+    constructor(table: string, args?: Json) {
       this.table = table
-      this.build = (where) => `select coalesce(json_agg(r), '[]') as data from (select * from ${q(table)}${where}) r`
+      const call = args ? `(${Object.entries(args).map(([a, v]) => `${q(a)} => ${this.param(v)}`).join(', ')})` : ''
+      this.build = (where) => ['review', 'payroll_save', 'payroll_undo'].includes(table)
+        ? `select to_json(${q(table)}${call}) as data`
+        : `select coalesce(json_agg(r), '[]') as data from (select * from ${q(table)}${call}${where}) r`
     }
     private param(v: unknown) { return `$${this.params.push(v)}` }
     private filter(c: string, op: string, v: unknown) { this.where.push(`${q(c)} ${op} ${this.param(v)}`); return this }
@@ -38,6 +41,7 @@ export function fakeSupabase(db: PGlite, login: { role: 'owner' | 'farm' }) {
     lte(c: string, v: unknown) { return this.filter(c, '<=', v) }
     in(c: string, v: string[]) { this.where.push(`${q(c)}::text = any(${this.param(v)})`); return this }
     order(c: string, o?: { ascending?: boolean }) { this.order_.push(q(c) + (o?.ascending === false ? ' desc' : '')); return this }
+    range(from: number, to: number) { this.tail = ` limit ${to - from + 1} offset ${from}`; return this }
     limit(n: number) { this.tail = ` limit ${n}`; return this }
     private write(row: Json, conflict: string) {
       const cols = Object.keys(row).map(q).join(', ')
@@ -65,11 +69,7 @@ export function fakeSupabase(db: PGlite, login: { role: 'owner' | 'farm' }) {
 
   return {
     from: (table: string) => new Query(table),
-    async rpc(name: string, args: Json = {}): Promise<Result> {
-      const isSet = (await db.query<{ proretset: boolean }>('select proretset from pg_proc where proname = $1', [name])).rows[0].proretset
-      const list = Object.keys(args).map((a, i) => `${q(a)} => $${i + 1}`).join(', ')
-      return run(isSet ? `select coalesce(json_agg(r), '[]') as data from ${q(name)}(${list}) r` : `select to_json(${q(name)}(${list})) as data`, Object.values(args))
-    },
+    rpc: (name: string, args: Json = {}) => new Query(name, args),
     storage: { from: () => ({
       createSignedUrl: async (path: string): Promise<Result> => ({ data: { signedUrl: `https://photos.test/${path}` }, error: null }),
       upload: async (): Promise<Result> => ({ data: {}, error: null }),

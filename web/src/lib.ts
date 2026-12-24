@@ -9,23 +9,35 @@ export async function ok<T>(query: PromiseLike<{ data: unknown; error: { message
   return data as T
 }
 
+const PAGE = 1000
+/** Supabase gives at most 1000 rows at a time; this reads them all. The query needs a complete order. */
+export async function all<T>(query: () => { range(from: number, to: number): Parameters<typeof ok>[0] }): Promise<T[]> {
+  const rows: T[] = []
+  for (;;) {
+    const page = await ok<T[]>(query().range(rows.length, rows.length + PAGE - 1))
+    rows.push(...page)
+    if (page.length < PAGE) return rows
+  }
+}
+
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e))
 
-/** Loads when the page opens and when `key` changes. */
+/** Loads when the page opens and when `key` changes. Never shows the data of another key, e.g. of other dates. */
 export function useLoad<T>(load: () => Promise<T>, key = '') {
-  const [state, setState] = useState<{ data?: T; error?: string }>({})
+  const [state, setState] = useState<{ key?: string; data?: T; error?: string }>({})
   const [turn, setTurn] = useState(0)
   useEffect(() => {
     let current = true
     load().then(
-      (data) => current && setState({ data }),
-      (e) => current && setState({ error: message(e) }),
+      (data) => current && setState({ key, data }),
+      (e) => current && setState({ key, error: message(e) }),
     )
     return () => { current = false }
     // `load` is new on every render; `key` says when its result would differ.
     // oxlint-disable-next-line react-hooks/exhaustive-deps
   }, [key, turn])
-  return { ...state, reload: useCallback(() => setTurn((n) => n + 1), []) }
+  const { data, error } = state.key === key ? state : {}
+  return { data, error, reload: useCallback(() => setTurn((n) => n + 1), []) }
 }
 
 /** Runs one save at a time and keeps its error for the page to show. */

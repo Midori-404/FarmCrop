@@ -94,6 +94,7 @@ class FarmRulesTest {
         assertTrue(isEnough(10f, 5_000))
         assertFalse(isEnough(30f, 9_999))
         assertFalse(isEnough(60f, 29_000))
+        assertTrue("A weak signal is used after 30 seconds", isEnough(60f, 30_000))
     }
 
     @Test

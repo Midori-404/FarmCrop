@@ -1,5 +1,6 @@
 package com.farmcrop.app
 
+import android.annotation.SuppressLint
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
@@ -37,7 +38,9 @@ class UploadWorker(context: Context, params: WorkerParameters) : CoroutineWorker
         return if (done) Result.success() else Result.retry()
     }
 
+    @SuppressLint("MissingPermission") // canNotify checks it
     private suspend fun showAlerts(app: FarmCropApp) {
+        if (!canNotify(app)) return
         val alerts = try {
             json.decodeFromString<List<Alert>>(app.store.cloud.rpc("alerts"))
         } catch (_: IOException) {
@@ -46,10 +49,11 @@ class UploadWorker(context: Context, params: WorkerParameters) : CoroutineWorker
             return
         }
         val new = alerts.filter { it.alertKey !in app.settings.shownAlerts }
-        if (new.isNotEmpty() && canNotify(app)) {
+        if (new.isNotEmpty()) {
             app.getSystemService(NotificationManager::class.java)
                 .createNotificationChannel(NotificationChannel("alerts", t("Alerts"), NotificationManager.IMPORTANCE_DEFAULT))
-            val lines = new.joinToString("\n") { alertText(it) }
+            // It replaces the previous notification, so the older alerts are listed again below the new ones.
+            val lines = (new + alerts).distinct().joinToString("\n") { alertText(it) }
             val open = PendingIntent.getActivity(app, 1, Intent(app, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
             NotificationManagerCompat.from(app).notify(
                 2,

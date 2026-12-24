@@ -23,7 +23,7 @@ class GpsReader(context: Context) {
 
     val isOn: Boolean get() = LocationManagerCompat.isLocationEnabled(manager)
 
-    /** Every reading since the start. Nothing arrives when the GPS is off or not allowed. */
+    /** The readings of the last 10 seconds, so that someone who walks is not placed where they were. Nothing arrives when the GPS is off or not allowed. */
     @SuppressLint("MissingPermission")
     fun readings(): Flow<List<Reading>> = callbackFlow {
         val all = mutableListOf<Reading>()
@@ -36,9 +36,11 @@ class GpsReader(context: Context) {
         val listener = LocationListenerCompat { location ->
             @Suppress("DEPRECATION")
             val fake = if (Build.VERSION.SDK_INT >= 31) location.isMock else location.isFromMockProvider
+            val now = SystemClock.elapsedRealtime()
+            all.removeAll { it.at < now - 10_000 }
             all += Reading(
                 location.latitude, location.longitude, if (location.hasAccuracy()) location.accuracy else 999f,
-                if (location.hasAltitude()) location.altitude else null, satellites, fake,
+                if (location.hasAltitude()) location.altitude else null, satellites, fake, now,
             )
             trySend(all.toList())
         }
@@ -74,5 +76,5 @@ class GpsReader(context: Context) {
 fun isEnough(accuracy: Float, millis: Long): Boolean = when (signal(accuracy)) {
     Signal.GOOD -> millis >= 5_000
     Signal.FAIR -> millis >= 10_000
-    Signal.WEAK -> false
+    Signal.WEAK -> millis >= 30_000
 }

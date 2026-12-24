@@ -5,11 +5,11 @@ import { t } from '../../i18n.ts'
 import type { Punch, Worker } from '../../types.ts'
 import { ErrorText, loadActiveWorkers, Photo } from '../ui.tsx'
 
-/** The worker's punch of the last day or so, to know if IN or OUT comes next. */
-export async function lastPunch(worker: Worker) {
-  const since = new Date(Date.now() - 86_400_000).toISOString()
+/** The worker's last punch in the day before `at`, to know if IN or OUT comes next. */
+export async function lastPunch(worker: Worker, at = new Date()) {
+  const since = new Date(at.getTime() - 86_400_000).toISOString()
   const found = await ok<Punch[]>(supabase.from('attendance').select('*').eq('worker_id', worker.id).neq('status', 'REJECTED')
-    .gte('timestamp', since).order('timestamp', { ascending: false }).limit(1))
+    .gte('timestamp', since).lte('timestamp', at.toISOString()).order('timestamp', { ascending: false }).limit(1))
   return found[0] ?? null
 }
 

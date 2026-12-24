@@ -1,5 +1,8 @@
 package com.farmcrop.app.ui
 
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.hasSetTextAction
@@ -14,6 +17,7 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.work.Configuration
 import androidx.work.WorkManager
 import com.farmcrop.app.FarmCropApp
+import com.farmcrop.app.R
 import com.farmcrop.app.Texts
 import com.farmcrop.app.data.CheckStatus
 import com.farmcrop.app.data.FakeServer
@@ -32,10 +36,15 @@ import com.farmcrop.app.data.today
 import com.farmcrop.app.farm.OPEN_CHECKS
 import com.farmcrop.app.farm.closeChecks
 import com.farmcrop.app.farm.openChecks
+import kotlinx.coroutines.async
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.encodeToString
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -215,9 +224,40 @@ class ScreensTest {
         app.store.save("attendance", came.id, came)
         assertEquals(listOf("ana"), openChecks(app.store, now).map { it.workerId })
         assertEquals(1, closeChecks(app.store, now.plusSeconds(599)).size)
+        // Answered in time, but the GPS is still searching when the time runs out.
+        val answered = PhotoCheck(workerId = "ana", workDate = today(now).toString(), scheduledAt = now.toString(), respondedAt = now.toString(), status = CheckStatus.DONE)
+        app.store.saveDraft(OPEN_CHECKS, answered.id, answered)
         assertTrue(closeChecks(app.store, now.plusSeconds(601)).isEmpty())
-        assertTrue(app.store.list<PhotoCheck>(OPEN_CHECKS).isEmpty())
         assertEquals(CheckStatus.MISSED, app.store.list<PhotoCheck>("photo_checks").single().status)
+        // The app was closed before the GPS answered: the answer still counts.
+        closeChecks(app.store, now.plusSeconds(661))
+        assertTrue(app.store.list<PhotoCheck>(OPEN_CHECKS).isEmpty())
+        assertEquals(setOf(CheckStatus.MISSED, CheckStatus.DONE), app.store.list<PhotoCheck>("photo_checks").map { it.status }.toSet())
+    }
+
+    @Test
+    fun leavingTheScreenDoesNotLoseARecordThatWaitsForGps() = runBlocking {
+        val position = Position(app)
+        val screen = launch { position.read() }
+        val saving = async { position.await() }
+        delay(200)
+        assertTrue(saving.isActive)
+        screen.cancel()
+        assertNull(withTimeout(2_000) { saving.await() })
+    }
+
+    @Test
+    fun photoCheckRingsUntilSomeoneClosesIt() {
+        signIn("farm")
+        val manager = app.getSystemService(NotificationManager::class.java)
+        manager.createNotificationChannel(NotificationChannel("x", "x", NotificationManager.IMPORTANCE_HIGH))
+        manager.notify(1, Notification.Builder(app, "x").setSmallIcon(R.drawable.ic_notification).build())
+        open { CheckScreen(app) {} }
+        see("Nobody has to take a photo now.")
+        assertEquals(1, manager.activeNotifications.size)
+        tap("OK")
+        rule.waitForIdle()
+        assertEquals(0, manager.activeNotifications.size)
     }
 
     @Test

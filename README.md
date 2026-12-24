@@ -10,7 +10,11 @@ No Google services. Built and released by GitHub.
 - **Website** (any PC browser): the **Admin** and **Farm** pages, using the same records.
   Published free on GitHub Pages: `https://midori-404.github.io/FarmCrop/`
 
-The build plan and the test checklist for each phase are in [docs/PHASES.md](docs/PHASES.md).
+| Document | What is in it |
+|---|---|
+| [docs/GUIDE.md](docs/GUIDE.md) | How to use the app and the website, problems and known limits |
+| [docs/PHASES.md](docs/PHASES.md) | The build plan and your test checklist for each phase |
+| [CHANGELOG.md](CHANGELOG.md) | What changed in each version |
 
 ## Install on a phone
 
@@ -74,6 +78,13 @@ Each test build then needs the previous one uninstalled first, which deletes its
 The tables and security rules are the SQL files in `supabase/migrations/`. Run each new file
 once, in order, in the Supabase dashboard under **SQL Editor**.
 
+| File | What it adds |
+|---|---|
+| `20261224000000_phase1.sql` | Workers, pay rates, attendance, tasks, advances, and the rules for the two logins |
+| `20261224010000_phases_2_to_12.sql` | Settings, farm spots, payrolls, payslips, private photo storage, and the report, approval, alert and pay rules |
+
+A file that was already run is never changed. New changes go into a new file.
+
 There are two logins, **Owner** and **Farm**. To create them:
 
 1. In the Supabase dashboard, go to **Authentication → Users → Add user → Create new user**.
@@ -113,10 +124,32 @@ The rules are in `payroll_preview` in `supabase/migrations/`, tested in `web/src
 - **Overtime** (per day and per month): minutes after the end of work, and only beyond 8 hours worked, at 125%.
   The hourly rate is the day's rate ÷ 8, or the month's ÷ 26 ÷ 8.
 - Approved advances and deductions are taken off once. What doesn't fit goes to the next payslip.
-- A payroll can't be saved while records of that period wait for approval, or for days already paid.
+- A payroll can't be saved while records of that period wait for approval, while someone is still clocked in,
+  for days already paid, or for a period before one that is already paid.
   Did a record arrive late? Undo the latest payroll and save it again.
 
 Work hours, half day, overtime and photo checks can be changed in **Settings**.
+
+## How it works
+
+- **The database holds the rules.** The report, approvals, alerts and pay are SQL functions, so the phone and the
+  website always show the same numbers. The security rules are there too: the farm login can add records, but
+  can't approve them or see pay.
+- **The farm phone works offline.** Every record is saved on the phone first and put in a waiting list (`outbox`).
+  It is sent when there is internet, and removed only after the database has it. Ids are made on the phone,
+  so a record that is sent twice is stored once.
+- **The phone then reads what changed online**, but never replaces its own records that still wait.
+- **Photos** are shrunk to 640 pixels before they are sent. The storage is private.
+
+| Folder | What is in it |
+|---|---|
+| `app/src/main/java/com/farmcrop/app/data/` | Records, waiting list, sync and login |
+| `app/src/main/java/com/farmcrop/app/farm/` | Time in/out rules, GPS, photos, photo-check alarm |
+| `app/src/main/java/com/farmcrop/app/ui/` | Screens, payslip PDF, Excel file |
+| `web/src/pages/` | Website pages: `admin/` and `farm/` |
+| `web/src/test/` | Tests that run the real SQL files: pay rules, security, every page |
+| `supabase/migrations/` | Database tables and rules |
+| `i18n/fil.json` | Filipino texts |
 
 ## Translations
 

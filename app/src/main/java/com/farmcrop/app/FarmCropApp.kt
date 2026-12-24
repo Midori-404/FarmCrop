@@ -8,10 +8,13 @@ import com.farmcrop.app.data.Http
 import com.farmcrop.app.data.Store
 import com.farmcrop.app.data.SupabaseHttp
 import com.farmcrop.app.farm.GpsReader
+import kotlinx.coroutines.MainScope
 import java.io.File
 
 /** Holds the app-wide objects (database, settings, online login). */
 class FarmCropApp : Application() {
+    /** For saves that must finish even when the worker leaves the screen or it switches off. */
+    val scope = MainScope()
     val settings: AppSettings by lazy { AppSettings(this) }
     val gps: GpsReader by lazy { GpsReader(this) }
 

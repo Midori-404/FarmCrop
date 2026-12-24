@@ -23,7 +23,7 @@ object Texts {
 
 /** English text in, chosen language out. {0}, {1}… are filled with args. */
 fun t(english: String, vararg args: Any?): String =
-    Regex("\\{(\\d)\\}").replace(Texts.find(english)) { args[it.groupValues[1].toInt()].toString() }
+    Regex("\\{(\\d)\\}").replace(Texts.find(english)) { (args.getOrNull(it.groupValues[1].toInt()) ?: it.value).toString() }
 
 /** Flags are stored in English, joined with "; ". */
 fun tFlags(flags: String?): String = flags.orEmpty().split("; ").joinToString("; ") { t(it) }

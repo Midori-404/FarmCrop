@@ -164,6 +164,28 @@ class CloudTest {
     }
 
     @Test
+    fun longListsAreReadInPages() = runBlocking {
+        val asked = mutableListOf<String>()
+        val rows = allPages<Int> { page ->
+            asked += page
+            val offset = page.substringAfter("offset=").toInt()
+            (offset until minOf(offset + 1000, 2000)).toList().toString()
+        }
+        assertEquals((0 until 2000).toList(), rows)
+        assertEquals(listOf("limit=1000&offset=0", "limit=1000&offset=1000", "limit=1000&offset=2000"), asked)
+    }
+
+    @Test
+    fun oneLostFacePhotoDoesNotBlockTheOthers() = runBlocking {
+        signIn()
+        store.save("workers", "1", Worker("1", "one", "x", "workers/lost.jpg"))
+        store.save("workers", "2", Worker("2", "two", "x", "workers/2.jpg"))
+        server.photos["workers/2.jpg"] = "jpeg".toByteArray()
+        assertTrue(store.sync(now))
+        assertTrue(File(photos, "workers/2.jpg").exists())
+    }
+
+    @Test
     fun farmPhoneNeverAsksForPay() = runBlocking {
         signIn()
         server.answers["worker_pay"] = "not even readable"

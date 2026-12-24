@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { supabase } from '../../supabase.ts'
-import { addDays, hours, ok, peso, time, today, useAction, useLoad } from '../../lib.ts'
+import { addDays, all, hours, ok, peso, time, today, useAction, useLoad } from '../../lib.ts'
 import { t, tFlags } from '../../i18n.ts'
 import type { Day, Payroll, Payslip } from '../../types.ts'
 import { download } from '../../xlsx.ts'
@@ -14,11 +14,11 @@ export default function History() {
   const [worker, setWorker] = useState('')
   const { data, error } = useLoad(async () => {
     const [days, payrolls] = await Promise.all([
-      ok<Day[]>(supabase.rpc('attendance_days', { from_day: from, to_day: to })),
+      all<Day>(() => supabase.rpc('attendance_days', { from_day: from, to_day: to }).order('work_date').order('name').order('worker_id')),
       ok<Payroll[]>(supabase.from('payrolls').select('*').lte('from_day', to).gte('to_day', from).order('from_day')),
     ])
     const slips = payrolls.length
-      ? await ok<Payslip[]>(supabase.from('payslips').select('*').in('payroll_id', payrolls.map((p) => p.id)).order('worker_name'))
+      ? await all<Payslip>(() => supabase.from('payslips').select('*').in('payroll_id', payrolls.map((p) => p.id)).order('worker_name').order('id'))
       : []
     return { days, slips, payrolls: new Map(payrolls.map((p) => [p.id, p])) }
   }, from + to)

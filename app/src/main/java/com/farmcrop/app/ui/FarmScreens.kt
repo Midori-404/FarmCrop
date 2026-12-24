@@ -1,6 +1,7 @@
 package com.farmcrop.app.ui
 
 import android.os.SystemClock
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -25,7 +26,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import com.farmcrop.app.FarmCropApp
 import com.farmcrop.app.data.CashAdvance
 import com.farmcrop.app.data.CheckStatus
@@ -40,6 +44,7 @@ import com.farmcrop.app.data.TaskProgress
 import com.farmcrop.app.data.Worker
 import com.farmcrop.app.data.ZONE
 import com.farmcrop.app.data.checkPin
+import com.farmcrop.app.data.instant
 import com.farmcrop.app.data.newId
 import com.farmcrop.app.data.today
 import com.farmcrop.app.farm.CheckReceiver
@@ -53,14 +58,17 @@ import com.farmcrop.app.farm.deadline
 import com.farmcrop.app.farm.finishCheck
 import com.farmcrop.app.farm.flags
 import com.farmcrop.app.farm.isClockedIn
+import com.farmcrop.app.farm.isEnough
 import com.farmcrop.app.farm.lastPunch
 import com.farmcrop.app.farm.match
 import com.farmcrop.app.farm.nearest
 import com.farmcrop.app.farm.nextPunch
 import com.farmcrop.app.farm.signal
 import com.farmcrop.app.t
-import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withTimeoutOrNull
 import java.time.Duration
 import java.time.Instant
 import java.time.LocalTime
@@ -88,7 +96,7 @@ fun UploadStatus(app: FarmCropApp) {
 fun FarmHome(app: FarmCropApp, go: (String) -> Unit) {
     val workers = activeWorkers(app)
     val punches = records<Punch>(app, "attendance")
-    val checks = records<PhotoCheck>(app, OPEN_CHECKS)
+    val checks = records<PhotoCheck>(app, OPEN_CHECKS).filter { it.respondedAt == null }
     var askPin by remember { mutableStateOf(false) }
     var now by remember { mutableStateOf(Instant.now()) }
     AskPermissions()
@@ -134,23 +142,43 @@ fun FarmHome(app: FarmCropApp, go: (String) -> Unit) {
     }
 }
 
-/** Starts reading the GPS as soon as the screen opens. await() gives the best reading, or null after 30 seconds without one. */
+/** Reads the GPS for as long as the screen is open. */
 class Position(private val app: FarmCropApp) {
     var latest by mutableStateOf<Reading?>(null)
         private set
-    private val result = CompletableDeferred<Reading?>()
+    private val enough = MutableStateFlow(false)
+    private var startedAt = SystemClock.elapsedRealtime()
 
     suspend fun read() {
-        result.complete(best(app.gps.collect { latest = it }))
+        startedAt = SystemClock.elapsedRealtime()
+        enough.value = false
+        var firstAt = 0L
+        try {
+            app.gps.readings().collect {
+                val now = SystemClock.elapsedRealtime()
+                if (firstAt == 0L) firstAt = now
+                val best = best(it)!!
+                latest = best
+                enough.value = isEnough(best.accuracy, now - firstAt)
+            }
+        } finally {
+            // The screen was left or went dark: save with what there is, instead of losing the record.
+            enough.value = true
+        }
     }
 
-    suspend fun await(): Reading? = result.await()
+    /** The best reading of the last seconds. Waits up to 30 seconds from the opening of the screen; null without a signal. */
+    suspend fun await(): Reading? {
+        withTimeoutOrNull(startedAt + 30_000 - SystemClock.elapsedRealtime()) { enough.first { it } }
+        return latest?.takeIf { SystemClock.elapsedRealtime() - it.at < 30_000 }
+    }
 }
 
 @Composable
 fun rememberPosition(app: FarmCropApp): Position {
     val position = remember { Position(app) }
-    LaunchedEffect(Unit) { position.read() }
+    val owner = LocalLifecycleOwner.current
+    LaunchedEffect(Unit) { owner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { position.read() } }
     return position
 }
 
@@ -174,7 +202,7 @@ fun PunchScreen(app: FarmCropApp, workerId: String, onBack: () -> Unit) {
     val worker = records<Worker>(app, "workers").firstOrNull { it.id == workerId }
     val spots = records<Spot>(app, "spots")
     val position = rememberPosition(app)
-    val action = rememberAction()
+    val action = rememberAction(app.scope)
     val last = rememberLoad { listOfNotNull(lastPunch(app.store.list("attendance"), workerId)) }.data
     var done by remember { mutableStateOf<Punch?>(null) }
 
@@ -227,6 +255,7 @@ fun ManualScreen(app: FarmCropApp, onBack: () -> Unit) {
     var unlocked by remember { mutableStateOf(false) }
     var worker by remember { mutableStateOf<Worker?>(null) }
     var type by remember { mutableStateOf(PunchType.IN) }
+    var day by remember { mutableStateOf(today()) }
     var at by remember { mutableStateOf("%02d:%02d".format(LocalTime.now(ZONE).hour, LocalTime.now(ZONE).minute)) }
     var reason by remember { mutableStateOf(REASONS.first()) }
     var saved by remember { mutableStateOf(false) }
@@ -243,14 +272,15 @@ fun ManualScreen(app: FarmCropApp, onBack: () -> Unit) {
         Text(t("For the caretaker. The owner must approve it before it counts."))
         Choice(t("Worker"), workers, worker, { it.name }) { worker = it; saved = false }
         Choice(t("Time in or out"), PunchType.entries, type, { if (it == PunchType.IN) t("TIME IN") else t("TIME OUT") }) { type = it }
-        Input(t("Time today") + " (HH:MM)", at) { at = it }
+        DayField(t("Day"), day) { day = it }
+        Input(t("Time") + " (HH:MM)", at) { at = it }
         Choice(t("Reason"), REASONS, reason, { t(it) }) { reason = it }
         ErrorText(action.error)
         BigButton(t("Save"), worker != null && !action.busy) {
             action.error = null
             val now = Instant.now()
             val time = try {
-                today(now).atTime(LocalTime.parse(at.trim().padStart(5, '0'))).atZone(ZONE).toInstant()
+                day.atTime(LocalTime.parse(at.trim().padStart(5, '0'))).atZone(ZONE).toInstant()
             } catch (_: DateTimeParseException) {
                 action.error = t("Write the time like 07:30 or 16:45.")
                 return@BigButton
@@ -261,10 +291,11 @@ fun ManualScreen(app: FarmCropApp, onBack: () -> Unit) {
             }
             action.run {
                 // A time-out belongs to the day of its time-in, also past midnight.
-                val next = nextPunch(lastPunch(app.store.list("attendance"), worker!!.id), time)
+                val before = app.store.list<Punch>("attendance").filter { instant(it.timestamp) <= time }
+                val next = nextPunch(lastPunch(before, worker!!.id), time)
                 val record = Punch(
                     workerId = worker!!.id, type = type, timestamp = time.toString(), elapsedRealtime = SystemClock.elapsedRealtime(),
-                    workDate = if (type == PunchType.OUT && next.type == PunchType.OUT) next.workDate else today(time).toString(),
+                    workDate = if (type == PunchType.OUT && next.type == PunchType.OUT) next.workDate else day.toString(),
                     source = RecordSource.MANUAL, manualReason = reason, status = ReviewStatus.PENDING_REVIEW,
                 )
                 app.store.save("attendance", record.id, record)
@@ -317,7 +348,7 @@ fun TasksScreen(app: FarmCropApp, onBack: () -> Unit) {
 @Composable
 private fun TaskPhotoScreen(app: FarmCropApp, task: FarmTask, worker: Worker, spot: Spot?, draft: TaskProgress?, onDone: (String?) -> Unit) {
     val position = rememberPosition(app)
-    val action = rememberAction()
+    val action = rememberAction(app.scope)
     // Stays the same when the draft is saved, so the screen does not jump to "after" by itself.
     val before = remember { draft }
     val id = remember { before?.id ?: newId() }
@@ -399,14 +430,13 @@ fun AdvanceScreen(app: FarmCropApp, onBack: () -> Unit) {
 /** Everyone who is clocked in takes a photo before the time is up. */
 @Composable
 fun CheckScreen(app: FarmCropApp, onBack: () -> Unit) {
-    val checks = records<PhotoCheck>(app, OPEN_CHECKS)
+    val checks = records<PhotoCheck>(app, OPEN_CHECKS).filter { it.respondedAt == null }
     val workers = records<Worker>(app, "workers").associateBy { it.id }
     val spots = records<Spot>(app, "spots")
     val settings = records<com.farmcrop.app.data.Settings>(app, "settings").firstOrNull() ?: com.farmcrop.app.data.Settings()
     var answering by remember { mutableStateOf<PhotoCheck?>(null) }
     var now by remember { mutableStateOf(Instant.now()) }
     LaunchedEffect(Unit) {
-        CheckReceiver.stopRinging(app)
         while (true) {
             now = Instant.now()
             if (answering == null) closeChecks(app.store, now)
@@ -414,20 +444,25 @@ fun CheckScreen(app: FarmCropApp, onBack: () -> Unit) {
         }
     }
 
+    // It rings until someone answers or closes it: with the screen off, Android opens this screen by itself.
+    val leave = { CheckReceiver.stopRinging(app); onBack() }
+    BackHandler { if (answering == null) leave() else { answering = null } }
     val check = answering
     if (check != null) {
         val position = rememberPosition(app)
-        val action = rememberAction()
+        val action = rememberAction(app.scope)
         Screen(workers[check.workerId]?.name.orEmpty(), { answering = null }) {
             LiveCamera(app, t("Take photo"), face = true, enabled = !action.busy, path = { "checks/${check.id}.jpg" }) { photo ->
                 val at = Instant.now()
+                val late = at > deadline(check, settings)
+                val answer = check.copy(respondedAt = at.toString(), photoPath = photo, status = if (late) CheckStatus.MISSED else CheckStatus.DONE)
                 action.run {
+                    // Noted before waiting for the GPS, so that the time cannot run out meanwhile.
+                    app.store.saveDraft(OPEN_CHECKS, answer.id, answer)
                     val reading = position.await()
-                    val late = at > deadline(check, settings)
                     finishCheck(
                         app.store,
-                        check.copy(
-                            respondedAt = at.toString(), photoPath = photo, status = if (late) CheckStatus.MISSED else CheckStatus.DONE,
+                        answer.copy(
                             latitude = reading?.latitude, longitude = reading?.longitude, accuracyMeters = reading?.accuracy,
                             flagReason = flags(reading, reading?.let { nearest(it, spots) }),
                         ),
@@ -440,14 +475,14 @@ fun CheckScreen(app: FarmCropApp, onBack: () -> Unit) {
         }
         return
     }
-    Screen("🔔 " + t("Photo check"), onBack) {
+    Screen("🔔 " + t("Photo check"), leave) {
         if (checks.isEmpty()) {
             Text(t("Nobody has to take a photo now."), fontSize = 20.sp)
-            BigButton("OK", onClick = onBack)
+            BigButton("OK", onClick = leave)
         }
         checks.forEach { open ->
             val left = Duration.between(now, deadline(open, settings)).seconds.coerceAtLeast(0)
-            Row(Modifier.fillMaxWidth().clickable { answering = open }, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(Modifier.fillMaxWidth().clickable { CheckReceiver.stopRinging(app); answering = open }, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Photo(app, workers[open.workerId]?.photoPath, workers[open.workerId]?.name.orEmpty(), 96.dp)
                 Column {
                     Text(workers[open.workerId]?.name.orEmpty(), fontSize = 22.sp, fontWeight = FontWeight.Bold)

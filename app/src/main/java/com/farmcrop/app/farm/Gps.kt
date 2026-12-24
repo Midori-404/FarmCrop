@@ -16,6 +16,8 @@ data class Reading(
     val altitude: Double? = null,
     val satellites: Int = 0,
     val fake: Boolean = false,
+    /** SystemClock.elapsedRealtime() of the reading. */
+    val at: Long = 0,
 )
 
 enum class Signal(val label: String) { GOOD("🟢 Good signal"), FAIR("🟡 Fair signal"), WEAK("🔴 Weak signal") }

@@ -70,7 +70,9 @@ class CheckActivity : ComponentActivity() {
 @Composable
 private fun Main(app: FarmCropApp, mode: DeviceMode) {
     val nav = rememberNavController()
-    val back: () -> Unit = { nav.popBackStack() }
+    // A second quick tap must not close the home screen too: that would leave an empty screen.
+    val back: () -> Unit = { if (nav.previousBackStackEntry != null) nav.popBackStack() }
+    val go: (String) -> Unit = { nav.navigate(it) { launchSingleTop = true } }
     LaunchedEffect(Unit) {
         UploadWorker.scheduleRegular(app)
         while (true) {
@@ -85,14 +87,14 @@ private fun Main(app: FarmCropApp, mode: DeviceMode) {
 
     NavHost(nav, startDestination = "home") {
         composable("home") {
-            if (mode == DeviceMode.FARM) FarmHome(app) { nav.navigate(it) } else OwnerHome(app, null) { nav.navigate(it) }
+            if (mode == DeviceMode.FARM) FarmHome(app, go) else OwnerHome(app, null, go)
         }
         composable("punch/{worker}") { PunchScreen(app, it.arguments!!.getString("worker")!!, back) }
         composable("manual") { ManualScreen(app, back) }
         composable("tasks") { TasksScreen(app, back) }
         composable("advance") { AdvanceScreen(app, back) }
         composable("check") { CheckScreen(app, back) }
-        composable("owner") { OwnerHome(app, back) { nav.navigate(it) } }
+        composable("owner") { OwnerHome(app, back, go) }
         composable("owner/{section}") { OwnerSection(app, it.arguments!!.getString("section")!!, back) }
     }
 }

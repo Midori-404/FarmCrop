@@ -23,7 +23,8 @@ Each phase is finished only when all of these pass:
    browser. The next phase starts only after you confirm.
 
 On 2026-12-24 the owner asked to build Phases 2 to 13 in one go. 🟨 there means: built, automated
-tests pass, **your test still open**.
+tests pass, **your test still open**. The code was reviewed before going live; the bugs that were found and
+fixed are in the [changelog](../CHANGELOG.md).
 
 Status: ⬜ not started · 🟨 in progress · ✅ done
 
@@ -147,6 +148,7 @@ uncertain), choosing the best reading, signal quality labels.
 
 **Your test**
 - [ ] Make a manual log. It shows the MANUAL label.
+- [ ] Log a time-out that was forgotten the day before.
 
 ---
 
@@ -209,7 +211,8 @@ uncertain), choosing the best reading, signal quality labels.
 **Automated tests**: random times stay inside work hours and are spaced apart; missed-check rules.
 
 **Your test**
-- [ ] Use a "test alarm in 2 minutes" button. It rings with the screen off; a missed check is recorded.
+- [ ] Use a "test alarm in 2 minutes" button. It keeps ringing with the screen off until someone opens it;
+      a missed check is recorded.
 
 ---
 

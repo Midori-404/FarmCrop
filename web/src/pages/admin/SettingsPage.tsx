@@ -23,8 +23,8 @@ export default function SettingsPage() {
     }).eq('id', 1))))
   }
 
-  const number = (label: string, name: keyof Settings, max: number) =>
-    <Field label={label}><input name={name} type="number" min="0" max={max} required defaultValue={s?.[name] ?? ''} /></Field>
+  const number = (label: string, name: keyof Settings, max: number, min = 0) =>
+    <Field label={label}><input name={name} type="number" min={min} max={max} required defaultValue={s?.[name] ?? ''} /></Field>
   const clock = (label: string, name: keyof Settings) =>
     <Field label={label}><input name={name} type="time" required defaultValue={String(s?.[name]).slice(0, 5)} /></Field>
   return (
@@ -40,7 +40,7 @@ export default function SettingsPage() {
           {number(t('Half day: up to this many minutes'), 'half_day_max_minutes', 720)}
           {clock(t('Alert me about absences at'), 'absent_alert_at')}
           {number(t('Random photo checks per day'), 'checks_per_day', 4)}
-          {number(t('Minutes to answer a photo check'), 'check_limit_minutes', 120)}
+          {number(t('Minutes to answer a photo check'), 'check_limit_minutes', 120, 1)}
           <Field label={t('New caretaker PIN (4 to 8 numbers)')}>
             <input name="pin" type="password" inputMode="numeric" pattern="[0-9]{4,8}" autoComplete="new-password" placeholder={s.caretaker_pin ? '••••' : t('Not set')} />
           </Field>

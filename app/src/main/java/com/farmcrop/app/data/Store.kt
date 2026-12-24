@@ -60,7 +60,13 @@ class Store(val database: AppDatabase, val cloud: Cloud, val photos: File, val o
             pull("tasks", "tasks?work_date=gte.${if (role == "owner") yesterday.minusDays(13) else yesterday}")
             pull("attendance", "attendance?work_date=gte.$yesterday")
             if (role == "owner") pull("worker_pay", "worker_pay", "worker_id")
-            for (worker in list<Worker>("workers")) if (worker.active) worker.photoPath?.let { cloud.photo(it) }
+            for (worker in list<Worker>("workers")) if (worker.active) {
+                try {
+                    worker.photoPath?.let { cloud.photo(it) }
+                } catch (_: CloudException) {
+                    // One lost photo must not keep the others from this phone.
+                }
+            }
             deleteOldPhotos(now)
             uploaded
         } catch (_: IOException) {

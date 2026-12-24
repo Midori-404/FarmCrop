@@ -178,6 +178,22 @@ describe('payroll', () => {
     expect((await pay(ANA, '2026-01-01', '2026-01-07')).advances_centavos).toBe(100)
   })
 
+  it('a debt is never carried into two payrolls: no older period after a newer one', async () => {
+    await db.exec(`insert into cash_advances (worker_id, amount_centavos, requested_at, status) values ('${ANA}', 100, '2026-01-04', 'APPROVED')`)
+    await save('2026-01-08', '2026-01-10')
+    await expect(save('2026-01-01', '2026-01-07')).rejects.toThrow(/later period/)
+  })
+
+  it('waits for workers who are still clocked in, but not for a forgotten time-out', async () => {
+    const clockIn = (hoursAgo: number) => db.exec(`truncate attendance; insert into attendance (worker_id, type, "timestamp", work_date)
+      values ('${ANA}', 'IN', now() - interval '${hoursAgo} hours', ((now() - interval '${hoursAgo} hours') at time zone 'Asia/Manila')::date)`)
+    const [{ from, to }] = await rows(`select (farm_today() - 2)::text as from, farm_today()::text as to`)
+    await clockIn(1)
+    await expect(save(String(from), String(to))).rejects.toThrow(/still clocked in/)
+    await clockIn(17)
+    await save(String(from), String(to))
+  })
+
   it('refuses to save with waiting records, a missing pay rate, or a future day', async () => {
     await punch(ANA, '2026-01-05', '07:00', '17:00')
     await db.exec(`update attendance set status = 'PENDING_REVIEW'`)
